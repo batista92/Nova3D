@@ -298,10 +298,11 @@ Read [ui.md](ui.md). Follow the
 | Type | Purpose | Ownership / lifetime |
 |---|---|---|
 | `GumUiHostOptions` | Scaling, input and accessibility configuration. | Config; no disposal. |
-| `GumUiScalingMode` | Expand, height or width scaling policy. | Enum. |
+| `GumUiScalingMode` | Fit (recommended), height, width or expand scaling policy. | Enum. |
+| `GumUiCanvasLayout` | Canvas size and zoom for a window; pure `Compute` policy and `GumUiHost.Layout`. | Value type. |
 | `GumUiInputMode` | Overlay or exclusive input capture. | Enum. |
 | `GumUiAccessibilitySettings` | Text scale, target size, contrast and motion policy. | Config; no disposal. |
-| `GumUiHost` | Gum initialization, frame lifecycle, resize, input and diagnostics. | Owner of Gum runtime lifecycle; dispose on graphics thread. |
+| `GumUiHost` | Gum initialization, frame lifecycle, reference-resolution scaling, runtime fonts (`RegisterFont`), `PropertyErrors`, input and diagnostics. | Owner of Gum runtime lifecycle; dispose on graphics thread. |
 | `GumUiNavigationInput` | Edge-based unified Back navigation state. | Host-owned state; no disposal. |
 | `GumUiFrameStatistics` | UI CPU/update/draw/allocation snapshot. | Value type. |
 | `GumUiScreen` | Direct Gum root plus navigation/lifecycle metadata. | Disposable screen; stack owns it after `Push`. |

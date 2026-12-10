@@ -8,7 +8,7 @@ public Nova3D APIs directly and intentionally avoid a shared scene framework.
 |---|---|---|
 | `Minimal3D` | MonoGame lifecycle, `Camera3D`, `Mesh`, `BasicEffect` | `dotnet run --project Samples/Minimal3D/Minimal3D.csproj` |
 | `PhysicsPlayground` | fixed-step world, bodies, static floor, pose rendering | `dotnet run --project Samples/PhysicsPlayground/PhysicsPlayground.csproj` |
-| `GumMenus` | host, screen stack, direct Gum controls, navigation | `dotnet run --project Samples/GumMenus/GumMenus.csproj` |
+| `GumMenus` | three contrasting menu identities on the same controls; Fit scaling, shipped fonts, sliders/toggle, windowed resize smoke | `dotnet run --project Samples/GumMenus/GumMenus.csproj` |
 | `RollingBall` | physics player, follow camera, obstacle course, checkpoint, timer, pause and end states | `dotnet run --project Samples/RollingBall/RollingBall.csproj` |
 | `InputActions` | keyboard/gamepad actions, contexts, modal isolation and atomic versioned remapping | `dotnet run --project Samples/InputActions/InputActions.csproj` |
 | `AnimatedCharacter` | external animated GLB, PBR skinning, clip cross-fade, animated shadows, bounds and skeleton debug | `dotnet run --project Samples/AnimatedCharacter/AnimatedCharacter.csproj` |
@@ -17,7 +17,10 @@ Controls:
 
 - all samples: `Escape` exits or navigates back;
 - `PhysicsPlayground`: `R` rebuilds the sphere stack;
-- `GumMenus`: mouse, Tab/Enter or gamepad navigation;
+- `GumMenus`: mouse, Tab/Enter or gamepad navigation; F1/F2/F3 switch arcade,
+  frontier and terminal styles; resize the window to see Fit scaling. `-- --smoke [dir]`
+  cycles styles and window sizes, checks bounds, fonts and pointer hits, and
+  writes screenshots;
 - `RollingBall`: WASD or arrow keys, Escape/B pauses and resumes.
 - `InputActions`: WASD/arrows or left stick moves; Space/A activates; Esc/Start
   toggles the modal; F2/Y remaps and saves; F3/X restores defaults.

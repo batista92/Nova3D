@@ -9,4 +9,8 @@
     <ProjectReference Include="..\..\Nova3D.UI.Gum\Nova3D.UI.Gum.csproj" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.4.1" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- SIL Open Font License fonts; each license file ships next to its font. -->
+    <None Include="Assets\Fonts\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

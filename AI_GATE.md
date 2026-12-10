@@ -140,3 +140,43 @@ checkpoint geometry is visible across its lower portion. Ownership remains
 `Unknown` until a minimal reproduction distinguishes game/course geometry
 intersection from a rendering defect. Do not tune Nova3D rendering to hide it
 without that diagnosis.
+
+## 2026-12-10 menu presentation findings
+
+Reported by the product owner: menus of agent-made games look alike, and after
+a resolution change a menu may not follow the window or ends up misaligned. A
+windowed reproduction changed the back buffer through 1280x720, 1920x1080,
+960x540, 2560x1080 and 1024x768 with the template's composition and captured
+each frame.
+
+| ID | Area | Severity | Owner | Status |
+|---|---|---|---|---|
+| N3D-002 | Theme fonts ignored | Major | Nova3D.UI.Gum | Fixed |
+| N3D-003 | Resolution-dependent UI scale | Major | Nova3D.UI.Gum, Nova3D.Templates | Fixed |
+| N3D-004 | Gum unit defaults inflate controls | Minor | Nova3D.UI.Gum, Documentation | Fixed |
+| N3D-005 | One copyable menu layout | Major | Nova3D.Templates, Documentation | Fixed |
+
+- `N3D-002`: no Gum font generator was registered, so every `GumFontStyle`
+  size, family and weight fell back to Gum's 18-pixel default (Gum only wrote
+  "No usable font could be resolved" to stderr). All games shared one
+  typeface regardless of theme. Fix: KernSmith runtime fonts, `RegisterFont`,
+  `PropertyErrors`.
+- `N3D-003`: the default `Expand` policy never scales (a 1080p-authored menu
+  occupies a corner at 2560x1080 and collides in small windows), and
+  `ZoomHeight` used the window size at host creation as its reference, so the
+  same menu was 1.0x or 1.5x at 1080p depending on startup resolution. Fix:
+  `Fit` with an explicit reference resolution, template default, CPU contract
+  `UiContractTests`.
+- `N3D-004`: Gum `Panel`/`StackPanel`/`Label` sizes and `Button` heights are
+  content-relative, so `Height = 92` produced a 182-unit button; `Anchor`
+  resets X/Y offsets; `ApplyHitTarget` added the minimum as padding. Fix:
+  unit-aware hit targets and a documented sizing table.
+- `N3D-005`: the template overlay and the only UI sample used the same top-left
+  stack and default theme, which agents copied. Fix: unstyled starter, three
+  contrasting `GumMenus` identities and composition/font fields in the brief.
+
+Verification: `GumMenus --smoke` passes 18 captures (three styles; four
+main-menu window sizes and two settings sizes each) with no property errors,
+every interactive control inside the canvas and pointer hits matching the
+control under it. The brief changes still need confirmation by new agent-made
+games (G9.1d).

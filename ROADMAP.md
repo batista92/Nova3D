@@ -1538,6 +1538,9 @@ G9.1b — Menus, HUD e settings
    volume contínuo com slider e valor visível; mute com toggle          CONTRATO
    remapeamento com cancelar, conflito e restaurar padrões              CONTRATO
    mouse, teclado, gamepad, resize e persistência                         CONTRATO
+   fontes em runtime + RegisterFont (N3D-002)                            CONCLUÍDO
+   escala Fit por resolução de referência (N3D-003)                      CONCLUÍDO
+   GumMenus com três identidades + smoke de resize                       CONCLUÍDO
 
 G9.1c — Feedback e movimento de objetos
    pickups com movimento sutil, destaque e coleta                       CONTRATO

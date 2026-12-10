@@ -4,6 +4,43 @@ All notable changes to Nova3D are recorded in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `GumUiScalingMode.Fit` and `GumUiHostOptions.ReferenceResolution`: UI authored
+  in reference canvas units scales uniformly to any window and keeps the whole
+  design area visible; `GumUiCanvasLayout.Compute` exposes the allocation-free
+  policy and `GumUiHost.Layout` the current canvas;
+- runtime font generation in `Nova3D.UI.Gum` through `KernSmith.MonoGameGum`
+  2026.9.2.1 (pinned with Gum), `GumUiHost.RegisterFont` for fonts shipped with
+  the game, `CrispScaledText` oversampling and `GumUiHost.PropertyErrors`;
+- `GumUiTheme.LabelColor`, `ButtonFont`, `CheckBox` styling, slider thumb accent
+  and `ValidateLabelContrast`;
+- `Samples/GumMenus` rewritten as three contrasting menu identities with OFL
+  fonts and a `--smoke` resize/font/bounds/pointer check that writes PNGs;
+- `Benchmarks/UiContractTests` (validate.ps1 and Linux CI) and the opt-in
+  `validate.ps1 -WindowedSmoke` step;
+- template `Assets/Fonts/README.md`, menu-composition and resolution fields in
+  `GAME_DESIGN.md`, and resize/identity checks in `PRESENTATION_REVIEW.md`.
+
+### Changed
+
+- the `--ui` template creates the host with `Fit` at 1920x1080 and an
+  explicitly unstyled starter overlay;
+- `GumUiTheme.Apply(Label)` now applies `LabelColor`/`ForegroundColor`
+  (previously label color was left at Gum's default);
+- `GumUiAccessibilitySettings.ApplyHitTarget` only raises absolute dimensions
+  and uses `MinWidth`/`MinHeight` for relative ones.
+
+### Fixed
+
+- theme font sizes, families and weights were silently replaced by Gum's
+  default 18-pixel font because no font generator was registered;
+- `ZoomHeight`/`ZoomWidth` scale depended on the window size at host creation;
+  set `ReferenceResolution` to make it deterministic (legacy behavior is kept
+  when it is null);
+- hit-target enforcement inflated `RelativeToChildren` button heights by adding
+  the minimum as padding.
+
 ## [0.3.0] - 2026-10-03
 
 ### Added

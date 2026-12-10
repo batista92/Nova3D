@@ -1,3 +1,4 @@
+using Gum.DataTypes;
 using Gum.Forms.Controls;
 using Microsoft.Xna.Framework;
 
@@ -21,11 +22,21 @@ public sealed class GumUiAccessibilitySettings
             throw new ArgumentOutOfRangeException(nameof(MinimumContrastRatio));
     }
 
+    /// <summary>
+    /// Guarantees the minimum interactive size in every Gum unit type. Absolute dimensions are
+    /// raised directly. Relative dimensions (Gum V3 buttons default to RelativeToChildren, where
+    /// Height is padding added to the text) are left as authored and bounded with MinWidth/MinHeight,
+    /// so applying a hit target never inflates padding.
+    /// </summary>
     public void ApplyHitTarget(FrameworkElement control)
     {
         ArgumentNullException.ThrowIfNull(control);
-        control.Width = MathF.Max(control.Width, MinimumHitTarget);
-        control.Height = MathF.Max(control.Height, MinimumHitTarget);
+        if (control.WidthUnits == DimensionUnitType.Absolute)
+            control.Width = MathF.Max(control.Width, MinimumHitTarget);
+        if (control.HeightUnits == DimensionUnitType.Absolute)
+            control.Height = MathF.Max(control.Height, MinimumHitTarget);
+        control.MinWidth = MathF.Max(control.MinWidth ?? 0f, MinimumHitTarget);
+        control.MinHeight = MathF.Max(control.MinHeight ?? 0f, MinimumHitTarget);
     }
 
     public bool HasSufficientContrast(Color foreground, Color background) =>

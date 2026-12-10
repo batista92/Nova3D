@@ -4,6 +4,7 @@ param(
     [switch]$NoRestore,
     [switch]$SkipPhysicsBenchmark,
     [switch]$SkipTemplateSmoke,
+    [switch]$WindowedSmoke,
     [switch]$KeepTemporary
 )
 
@@ -233,6 +234,7 @@ function Test-PackageArchives {
             Dependencies = @{
                 'Nova3D' = $ExpectedVersion
                 'Gum.MonoGame' = '2026.9.2.1'
+                'KernSmith.MonoGameGum' = '2026.9.2.1'
             }
         },
         @{
@@ -270,6 +272,7 @@ function Test-PackageArchives {
                 'content/Docs/skinning.md',
                 'content/Docs/package-boundaries.md',
                 'content/Docs/cli.md',
+                'content/Assets/Fonts/README.md',
                 'content/Assets/Scenes/starter.scene.json',
                 'content/Assets/Prefabs/marker.scene.json',
                 'content/Nova3DGame.csproj'
@@ -820,6 +823,7 @@ try {
         $physicsBenchmark = Join-Path $repository 'Benchmarks\PhysicsBenchmark\PhysicsBenchmark.csproj'
         $sceneContractTests = Join-Path $repository 'Benchmarks\SceneContractTests\SceneContractTests.csproj'
         $inputContractTests = Join-Path $repository 'Benchmarks\InputContractTests\InputContractTests.csproj'
+        $uiContractTests = Join-Path $repository 'Benchmarks\UiContractTests\UiContractTests.csproj'
         $audioContractTests = Join-Path $repository 'Benchmarks\AudioContractTests\AudioContractTests.csproj'
         $persistenceContractTests = Join-Path $repository 'Benchmarks\PersistenceContractTests\PersistenceContractTests.csproj'
         $visualCaptureContractTests = Join-Path $repository 'Benchmarks\VisualCaptureContractTests\VisualCaptureContractTests.csproj'
@@ -863,6 +867,10 @@ try {
 
         Invoke-DotNetStep 'input action regression' (
             @('run', '--project', $inputContractTests, '-c', 'Release') +
+            (Get-RestoreArguments)) -ShowResult
+
+        Invoke-DotNetStep 'UI canvas scaling regression' (
+            @('run', '--project', $uiContractTests, '-c', 'Release') +
             (Get-RestoreArguments)) -ShowResult
 
         Invoke-DotNetStep 'audio mixer regression' (
@@ -933,6 +941,15 @@ try {
         Invoke-DotNetStep 'sample SceneFlow headless smoke' (
             @('run', '--project', (Join-Path $repository 'Samples\SceneFlow\SceneFlow.csproj'),
               '-c', 'Release', '--no-build') + (Get-RestoreArguments) + @('--', '--smoke')) -ShowResult
+
+        if ($WindowedSmoke) {
+            # Opens a window and moves the OS pointer; needs a desktop session with OpenGL.
+            $uiSmokeOutput = Join-Path $repository 'artifacts\ui-smoke\GumMenus'
+            Invoke-DotNetStep 'sample GumMenus windowed resize/font/hit-test smoke' (
+                @('run', '--project', (Join-Path $repository 'Samples\GumMenus\GumMenus.csproj'),
+                  '-c', 'Release', '--no-build') + (Get-RestoreArguments) +
+                @('--', '--smoke', $uiSmokeOutput)) -ShowResult
+        }
 
         foreach ($project in $projectsToPack) {
             $packageName = [IO.Path]::GetFileNameWithoutExtension($project)

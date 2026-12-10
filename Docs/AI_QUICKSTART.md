@@ -202,8 +202,10 @@ G5 skinning supports import, allocation-free CPU playback, PBR/shadow drawing,
 animated bounds and skeleton debug. The first-cut limit is 48 joints per
 rendered primitive using a uniform `Matrix[]` palette; see [skinning.md](skinning.md).
 
-Use anchors for resize. Apply accessibility hit targets after explicit control
-dimensions. Validate theme foreground/surface contrast.
+Create `GumUiHost` with `GumUiScalingMode.Fit` and a `ReferenceResolution`;
+`RegisterFont` the game's own fonts; keep `PropertyErrors` empty. Gum panel,
+label and button-height sizes are content-relative by default and
+`Anchor`/`Dock` reset X/Y: see the sizing table in [ui.md](ui.md).
 
 ## Diagnose before fixing
 

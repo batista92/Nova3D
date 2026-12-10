@@ -14,7 +14,10 @@ lifecycle and must not be copied as a final design.
 > coding, inspect the brief and available assets. Write a short art direction:
 > genre, player fantasy, palette, typography, camera, shape language and how
 > menus connect to the world. Use that direction for the menu, HUD, settings,
-> pickups and results. Choose controls by meaning: continuous values need
+> pickups and results. Ship and register fonts that fit it, and choose a menu
+> composition for this game instead of the starter's top-left column. Author UI
+> in reference-resolution canvas units with Fit scaling and verify it at
+> several window sizes. Choose controls by meaning: continuous values need
 > sliders with visible values; binary settings need toggles; actions need
 > buttons. Every interactive object needs a readable idle state, feedback on
 > approach or focus where useful, and clear feedback when activated. Animate
@@ -51,11 +54,48 @@ or presentation state; do not recreate controls or models every frame. The
 existing `game-flow-ui.md` and `control-settings.md` recipes cover lifecycle
 and persistence; this recipe covers the player's experience.
 
+## Avoid the generic menu
+
+Agent-made games converged on one look: a top-left column of equal grey-blue
+buttons in Gum's default font. Each of these is a sign to revise:
+
+- The theme keeps `GumUiTheme` default colors, or no font is registered with
+  `GumUiHost.RegisterFont`. Ship at least a display face for titles and choose
+  a body face that suits the genre (`Assets/Fonts/README.md`).
+- The menu is a stack at a fixed `X`/`Y` from the top-left corner. Choose a
+  composition from `GAME_DESIGN.md` (centered, side panel, corner console,
+  diegetic, bottom bar) and anchor its blocks.
+- All buttons share one size and weight. Give the primary action more size,
+  color or position than secondary actions; group destructive actions apart.
+- Nothing but buttons on screen. Add the game's world, a backdrop shape, a
+  status line (save slot, progress, mission time) or an idle animation that
+  respects reduced motion.
+
+`Samples/GumMenus` shows three contrasting identities (F1 arcade, F2
+frontier, F3 terminal) on the same controls and settings. Use it to see the
+range and the sizing rules, not as a layout to copy: if a finished menu could
+be swapped into the sample unchanged, revise it.
+
+## Resolution and layout
+
+Create the host with `GumUiScalingMode.Fit` and a `ReferenceResolution`
+(template default 1920x1080) and author every position in those canvas units.
+Do not size or position UI from back-buffer pixels. Gum `Panel`, `StackPanel`
+and `Label` sizes, and `Button` heights, are relative to their content by
+default: set `DimensionUnitType.Absolute` when a number is meant as the size,
+and assign `X`/`Y` after `Anchor`/`Dock`. See `Docs/ui.md` for the table.
+Check the smallest supported window for readable text.
+
 ## Review before calling a game complete
 
 - Capture main menu, settings, pause, HUD, victory and defeat. Inspect actual
-  rendered images, including a smaller window size, rather than only reading
-  the control tree or compiling.
+  rendered images rather than only reading the control tree or compiling.
+  Capture the main menu at the reference size, 1280x720, a 4:3 window and an
+  ultrawide window, changing the back buffer at runtime as a player would.
+  `VisualCaptureSession` writes PNGs; `Samples/GumMenus --smoke` shows a
+  scripted resize/capture loop with bounds, font and pointer checks.
+- `GumUiHost.PropertyErrors` must be empty; otherwise a font or property
+  silently fell back to a default.
 - Navigate every screen with mouse, keyboard and gamepad. Initial focus and
   visible focus must agree with visual order; Back/Cancel must be predictable.
 - Change a slider from minimum to maximum using each input method. Confirm the

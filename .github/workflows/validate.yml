@@ -44,6 +44,8 @@ jobs:
         run: dotnet run --project Benchmarks/SceneContractTests/SceneContractTests.csproj -c Release
       - name: Input contracts
         run: dotnet run --project Benchmarks/InputContractTests/InputContractTests.csproj -c Release
+      - name: UI canvas contracts
+        run: dotnet run --project Benchmarks/UiContractTests/UiContractTests.csproj -c Release
       - name: Persistence contracts
         run: dotnet run --project Benchmarks/PersistenceContractTests/PersistenceContractTests.csproj -c Release
       - name: Visual and performance data contracts

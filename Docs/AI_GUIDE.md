@@ -175,7 +175,9 @@ general engine conventions or speculative abstractions.
   scaling, input routing and screen navigation only.
 - Register keyboard and gamepads explicitly and provide an initial focused
   control when controller navigation is expected.
-- Preserve anchors and usable hit targets when the window is resized.
+- Preserve anchors and usable hit targets when the window is resized. Scale
+  menus with `GumUiScalingMode.Fit` and an explicit reference resolution; never
+  position UI from back-buffer pixels or the startup window size.
 - UI timings are CPU timings. Measure managed allocations separately.
 - `GumUiScreenStack` owns every screen after `Push`; do not reuse or manually
   dispose a pushed screen.
@@ -190,7 +192,9 @@ general engine conventions or speculative abstractions.
 - `GumUiTheme` styles Gum V3 visuals in place; it is not a control factory and
   must not own or dispose controls. Custom visuals remain styled by game code.
 - Gum owns generated/loaded fonts. `GumFontStyle` only assigns font properties
-  and must not cache or dispose Gum font resources.
+  and must not cache or dispose Gum font resources. `GumUiHost` owns the
+  KernSmith generator hook and the fonts it registered; ship game fonts with
+  `RegisterFont` and treat a non-empty `PropertyErrors` as a defect.
 - Read UI back navigation from `GumUiHost.Navigation`; do not create separate
   Escape and gamepad-B paths that can fire twice in one frame.
 - Apply accessibility hit targets after setting explicit control dimensions.

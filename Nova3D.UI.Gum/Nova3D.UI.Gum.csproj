@@ -20,6 +20,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Nova3D\Nova3D.csproj" />
     <PackageReference Include="Gum.MonoGame" Version="2026.9.2.1" />
+    <!-- Runtime font generation for GumFontStyle. Keep the version identical to Gum.MonoGame. -->
+    <PackageReference Include="KernSmith.MonoGameGum" Version="2026.9.2.1" />
     <None Include="PACKAGE.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
