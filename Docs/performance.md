@@ -171,6 +171,16 @@ machine (5 rounds): unchanged rendering code (A/A, and v0.3.0 against 0.4.0)
 never exceeded a paired +2% on any metric, and an injected 0.8 ms update cost
 failed the gate at +18%.
 
+On that machine the two states come from the NVIDIA driver setting
+**Threaded optimization** (NVIDIA Control Panel > Manage 3D settings > Global
+settings) left at `Auto`. With it set to `Off`, 8 of 8 consecutive processes
+landed in one state (frame p50 4.59–4.69 ms; section timings like the former
+slow state). Before running the release gate on an NVIDIA GPU, set Threaded
+optimization to `Off` and leave it unchanged for the whole comparison. The
+script cannot read this driver setting, so it does not check it. Paired rounds
+still protect the gate if the setting is left at `Auto`, but the reports are
+noisier.
+
 The CPU section timings include time the OpenGL driver blocks or queues work.
 Adding CPU work inside `Draw` can move work between sections or change the
 driver state, so judge a renderer change by all six metrics together, not by
