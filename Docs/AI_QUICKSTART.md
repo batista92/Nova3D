@@ -25,9 +25,9 @@ rules stay in the game repository.
 | `Nova3D.UI.Gum` | Gum lifecycle, navigation and HUD helpers | yes |
 | `Nova3D.Cli` | Distributed validation and diagnostics command | tool |
 
-The 0.3 release keeps all five package versions coordinated. Its additive
-upgrade path and independent document-format versions are in
-[compatibility-0.3.md](compatibility-0.3.md).
+The 0.4 release keeps all five package versions coordinated. Its upgrade
+notes, UI behavior changes and independent document-format versions are in
+[compatibility-0.4.md](compatibility-0.4.md).
 
 Core `Nova3D` must never reference BEPU or Gum.
 
@@ -73,8 +73,8 @@ Unload
   remaining world and GPU resources
 ```
 
-Create, update and destroy GPU resources on the graphics thread in v0.2 and
-v0.3.
+Create, update and destroy GPU resources on the graphics thread (v0.2 through
+v0.4).
 
 ## Ownership
 
@@ -120,7 +120,7 @@ and prefabs to a generated game.
 For visual G3 flow validation, run `Samples/SceneFlow`: it switches two JSON
 levels and shows Gum state plus BEPU body/static counts.
 
-## Current hard limits (v0.2 and v0.3)
+## Current hard limits (v0.2 through v0.4)
 
 - CSM has exactly four cascades.
 - Treat 16 pixel samplers as a portability limit.

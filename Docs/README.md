@@ -34,7 +34,7 @@ matches the work being done instead of reading the repository chronologically.
 | glTF skinning and animation | [skinning.md](skinning.md) |
 | Profiling and regressions | [performance.md](performance.md) |
 | Packaging and release | [releasing.md](releasing.md) |
-| 0.3 compatibility and format versions | [compatibility-0.3.md](compatibility-0.3.md) |
+| 0.4 compatibility and format versions | [compatibility-0.4.md](compatibility-0.4.md) (0.2→0.3: [compatibility-0.3.md](compatibility-0.3.md)) |
 | Core and optional package boundaries | [package-boundaries.md](package-boundaries.md) |
 | Nova3D command-line tool | [cli.md](cli.md) |
 | Run repository or game validation | [validation.md](validation.md) |
@@ -62,5 +62,6 @@ Do not copy Nova3D source into a game as a workaround. Reproduce, fix the owning
 package, add a regression check, rebuild the package and retest the consumer.
 
 The implementation plan for reducing agent context and effort is tracked in
-`FASE 5 — AI DEVELOPER EXPERIENCE` in [ROADMAP.md](../ROADMAP.md). Marble3D is
+`FASE 5 — AI DEVELOPER EXPERIENCE` in the
+[roadmap history](history/ROADMAP-0.1-0.3.md). Marble3D is
 the external consumer and final gate for that phase.

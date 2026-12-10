@@ -4,6 +4,10 @@ All notable changes to Nova3D are recorded in this file.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
+Upgrade notes and behavior changes: [compatibility-0.4.md](Docs/compatibility-0.4.md).
+
 ### Added
 
 - `GumUiScalingMode.Fit` and `GumUiHostOptions.ReferenceResolution`: UI authored
@@ -24,6 +28,10 @@ All notable changes to Nova3D are recorded in this file.
 
 ### Changed
 
+- all five packages and the generated template references move to `0.4.0`;
+  `Nova3D.UI.Gum` adds the `KernSmith.MonoGameGum` dependency;
+- the roadmap now targets 1.0 through an external anchor game; the history of
+  phases 1–7 moved to `Docs/history/ROADMAP-0.1-0.3.md`;
 - the `--ui` template creates the host with `Fit` at 1920x1080 and an
   explicitly unstyled starter overlay;
 - `GumUiTheme.Apply(Label)` now applies `LabelColor`/`ForegroundColor`

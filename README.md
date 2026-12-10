@@ -1,9 +1,9 @@
-# Nova3D v0.3.0
+# Nova3D v0.4.0
 
-A distribuição v0.3.0 usa pacotes locais/anexos da GitHub Release; a publicação
+A distribuição v0.4.0 usa pacotes locais/anexos da GitHub Release; a publicação
 no nuget.org foi adiada.
-Veja a [compatibilidade e migração](Docs/compatibility-0.3.md) e o
-[checklist de release](Docs/RELEASE_0.3.0.md).
+Veja a [compatibilidade e migração](Docs/compatibility-0.4.md) e o
+[checklist de release](Docs/RELEASE_0.4.0.md).
 
 Toolkit 3D reutilizável para MonoGame, validado pelo CityBenchmark.
 
@@ -84,7 +84,9 @@ dotnet run --project .\Benchmarks\Nova3D.Benchmarks\Nova3D.Benchmarks.csproj -c 
 
 A cidade procedural inicia ativa. Assets opcionais colocados em
 `LocalAssets/Models/validation` aparecem na galeria com `F4`; `LocalAssets/`
-não é versionado. Consulte [ROADMAP.md](ROADMAP.md) para o histórico dos gates.
+não é versionado. Consulte [ROADMAP.md](ROADMAP.md) para o objetivo e as
+próximas fases, e [Docs/history](Docs/history/ROADMAP-0.1-0.3.md) para o
+histórico dos gates.
 
 ## Estrutura do repositório
 

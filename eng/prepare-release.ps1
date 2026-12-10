@@ -4,7 +4,7 @@ param()
 $ErrorActionPreference = 'Stop'
 $repository = Split-Path -Parent $PSScriptRoot
 $packageDirectory = Join-Path $repository 'artifacts\packages'
-$version = '0.3.0'
+$version = '0.4.0'
 $packageIds = @('Nova3D', 'Nova3D.Physics.Bepu', 'Nova3D.UI.Gum',
     'Nova3D.Cli', 'Nova3D.Templates')
 

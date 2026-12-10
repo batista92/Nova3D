@@ -1,6 +1,7 @@
 # Provas de conceito
 
-Os experimentos seguem a ordem e os gates definidos em `ROADMAP.md`:
+Os experimentos seguem a ordem e os gates definidos na Fase 1 de
+`Docs/history/ROADMAP-0.1-0.3.md`:
 
 1. PBR + Environment/IBL (em avaliação)
 2. Iluminacao e sombras (4 cascatas em avaliação)

@@ -1,8 +1,10 @@
 # Releasing Nova3D
 
-For the 0.3 source/GitHub release, use the [0.3 release checklist](RELEASE_0.3.0.md)
-and [compatibility guide](compatibility-0.3.md). The 0.2 record below is
-historical. NuGet publication for 0.3 is deferred.
+For the 0.4 source/GitHub release, use the [0.4 release checklist](RELEASE_0.4.0.md)
+and [compatibility guide](compatibility-0.4.md). The 0.3 record is
+`Docs/RELEASE_0.3.0.md` in the source repository; the 0.2 record below is
+historical.
+NuGet publication remains deferred.
 On a clean release commit, `eng/prepare-release.ps1` binds package hashes and
 graphics evidence to that commit without publishing or creating a tag.
 

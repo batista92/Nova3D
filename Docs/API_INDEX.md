@@ -1,7 +1,7 @@
 # Nova3D public API index
 
-For package-version coordination, persisted format versions and the 0.2 to 0.3
-migration path, see [compatibility-0.3.md](compatibility-0.3.md). The CLI is a
+For package-version coordination, persisted format versions and the 0.3 to 0.4
+migration path, see [compatibility-0.4.md](compatibility-0.4.md). The CLI is a
 separate tool, not a runtime API; see [cli.md](cli.md).
 
 Use this catalog to locate the supported public type before searching source.

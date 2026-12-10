@@ -4,7 +4,7 @@ GitHub Actions runs the full repository command on Windows and a separate
 Linux core/CPU-contract subset. The Windows job audits all five package
 archives and tests the isolated CLI and template variants. Neither job replaces
 the controlled graphics-machine visual/performance gates or a clean-machine
-executable smoke; see [RELEASE_0.3.0.md](RELEASE_0.3.0.md).
+executable smoke; see [RELEASE_0.4.0.md](RELEASE_0.4.0.md).
 
 Nova3D provides one command for deterministic build/package/template checks.
 Run it from PowerShell at the repository root:
