@@ -24,12 +24,23 @@ Upgrade notes and behavior changes: [compatibility-0.4.md](Docs/compatibility-0.
 - `Benchmarks/UiContractTests` (validate.ps1 and Linux CI) and the opt-in
   `validate.ps1 -WindowedSmoke` step;
 - template `Assets/Fonts/README.md`, menu-composition and resolution fields in
-  `GAME_DESIGN.md`, and resize/identity checks in `PRESENTATION_REVIEW.md`.
+  `GAME_DESIGN.md`, and resize/identity checks in `PRESENTATION_REVIEW.md`;
+- `nova3d performance compare` and `eng/run-performance-comparison.ps1`: a
+  machine-independent performance gate that measures the previous release and
+  the candidate interleaved on the same machine, pairs the rounds, gates on the
+  median per-round p95 change (+10% and +0.05 ms by default) and applies the
+  budget's structural limits as absolute bounds. Pairing is required because
+  the NVIDIA/Windows reference machine runs each process in one of two driver
+  states regardless of code.
 
 ### Changed
 
 - all five packages and the generated template references move to `0.4.0`;
   `Nova3D.UI.Gum` adds the `KernSmith.MonoGameGum` dependency;
+- `eng/prepare-release.ps1` uses the relative performance gate; the absolute
+  timing budget (`run-performance-regression.ps1`) is now reference-environment
+  diagnostics. It had blocked 0.4.0 on the reference GPU itself because the
+  unchanged 0.3.0 code also measured about 30% slower after an OS reinstall;
 - the roadmap now targets 1.0 through an external anchor game; the history of
   phases 1–7 moved to `Docs/history/ROADMAP-0.1-0.3.md`;
 - the `--ui` template creates the host with `Fit` at 1920x1080 and an

@@ -146,8 +146,25 @@ nova3d --format json performance check <REPORT.json> --budget <BUDGET.json>
 The command validates version 1 report/budget contracts, scene identity,
 minimum sample count, non-negative finite values and the committed timing/draw/
 triangle limits. A different GPU, backend, resolution, profile or MSAA setting
-adds `WARN environment`; such a comparison is auxiliary rather than the
-official controlled-machine gate. See [performance.md](performance.md).
+adds `WARN environment`; absolute timings are meaningful only on the budget's
+reference environment.
+
+```powershell
+nova3d performance compare --baseline <REPORT.json>... --candidate <REPORT.json>...
+    [--budget <BUDGET.json>] [--max-regression <PERCENT>] [--min-delta-ms <MS>]
+```
+
+`compare` is the machine-independent gate used for releases. All reports must
+come from the same environment (resolution, backend, adapter, profile, MSAA, OS
+and architecture). Baseline and candidate need the same number of reports and
+are paired by position (round *i* with round *i*). For each of the six timings
+it takes the median of the per-round p95 changes and fails when the candidate
+is slower by more than `--max-regression` percent (default `10`) and by more
+than `--min-delta-ms` (default `0.05`). With `--budget`, the
+structural draw-call, triangle, shadow and candidate limits apply to the
+candidate as absolute bounds; the budget's timing limits are ignored. Fewer than
+three rounds adds `WARN runs`. See
+[performance.md](performance.md#release-performance-gate).
 
 ## Install from this checkout
 

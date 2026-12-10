@@ -111,6 +111,7 @@ internal static class Nova3DCli
         output.WriteLine("  nova3d visual compare <CAPTURE.png> --baseline-root <DIRECTORY>");
         output.WriteLine("  nova3d visual update-baseline <CAPTURE.png> --baseline-root <DIRECTORY> --accept");
         output.WriteLine("  nova3d performance check <REPORT.json> --budget <BUDGET.json>");
+        output.WriteLine("  nova3d performance compare --baseline <REPORT.json>... --candidate <REPORT.json>...");
         output.WriteLine();
         output.WriteLine("Options:");
         output.WriteLine("  -h, --help       Show help");

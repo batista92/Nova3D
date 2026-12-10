@@ -3,9 +3,11 @@
 Status: release candidate. Not tagged and not published.
 NuGet publication remains deferred by project decision.
 
-After committing the candidate, run `eng/prepare-release.ps1` on the graphics
-machine. It refuses a dirty tree or an existing `v0.4.0` tag, runs repository,
-visual and performance validation, verifies all five package hashes and writes
+After committing the candidate, run `eng/prepare-release.ps1` on a machine
+with a GPU. It refuses a dirty tree or an existing `v0.4.0` tag, runs repository
+and visual validation plus the relative performance gate against `v0.3.0`
+(see [performance.md](performance.md#release-performance-gate)), verifies all
+five package hashes and writes
 `artifacts/packages/RELEASE_PROVENANCE.json` with the source commit. It does
 not publish or tag. Keep that provenance file with the release evidence.
 
@@ -34,9 +36,14 @@ records the full candidate.
   captures over three styles at 1920x1080, 1280x720, 1024x768 and 2560x1080.
 - [ ] Windows `eng/validate.ps1 -WindowedSmoke` passes on the release revision.
 - [ ] Windows and Linux CI pass on the release revision.
-- [ ] `eng/prepare-release.ps1`: controlled-machine visual suite and
-  performance gate pass; record hardware/backend. CI's CPU tests are not GPU
-  evidence.
+- [ ] `eng/prepare-release.ps1`: visual suite and relative performance gate
+  pass; record hardware/backend. CI's CPU tests are not GPU evidence.
+- First candidate attempt (commit `a01a6f2`): repository validation (52 steps)
+  and the visual suite passed, but the absolute CityBenchmark budget failed
+  4–6 of 11 limits. The unchanged `v0.3.0` code failed the same budget on the
+  same reference GPU (frame p95 8.0–8.3 ms vs 6.5 ms) after the machine's OS
+  reinstall, driver update and new background software, so the release gate
+  was changed to the relative comparison instead of raising the budget.
 - [ ] Publish and smoke a generated `--ui` game on a clean target machine,
   including KernSmith/FreeType native libraries, audio and input. An
   SDK-machine build is insufficient.

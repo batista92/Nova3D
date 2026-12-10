@@ -92,16 +92,23 @@ distributed CLI contract and writes diffs under `artifacts/visual-diffs/suite`.
 It never updates baselines. Review a capture and use the explicit
 `nova3d visual update-baseline ... --accept` workflow when a change is intended.
 
-Run the separate controlled-machine performance gate with:
+Run the release performance gate with:
 
 ```powershell
-.\eng\run-performance-regression.ps1
+.\eng\run-performance-comparison.ps1
 ```
 
-It preserves the headless physics regression, captures the fixed CityBenchmark
-performance report, and checks the committed timing, draw and triangle budget.
-The normal repository validation tests the report contract but deliberately
-does not open the graphical benchmark window.
+It builds the previous release tag in a temporary worktree, captures the fixed
+CityBenchmark for both builds in interleaved rounds on the same machine, and
+fails when a candidate timing median regresses beyond the tolerance or a
+structural draw/triangle/candidate limit is exceeded. It works on any machine
+with a GPU because both sides share the same OS, driver and background load.
+See [performance.md](performance.md#release-performance-gate).
+
+`.\eng\run-performance-regression.ps1` keeps the headless physics regression
+and the absolute timing budget, which is meaningful only on the budget's
+reference environment. The normal repository validation tests both report
+contracts but deliberately does not open the graphical benchmark window.
 
 ## Focused options
 

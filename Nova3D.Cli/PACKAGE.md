@@ -19,6 +19,7 @@ nova3d inspect C:\Games\MyGame\Assets\Scenes\level01.scene.json
 nova3d publish --runtime win-x64 C:\Games\MyGame\MyGame.csproj
 nova3d visual compare C:\captures\city.png --baseline-root C:\VisualBaselines
 nova3d performance check C:\reports\city.json --budget C:\budgets\city.json
+nova3d performance compare --baseline C:\reports\old-1.json C:\reports\old-2.json C:\reports\old-3.json --candidate C:\reports\new-1.json C:\reports\new-2.json C:\reports\new-3.json
 ```
 
 Visual regression baselines are updated only with the explicit
@@ -26,6 +27,10 @@ Visual regression baselines are updated only with the explicit
 metrics and a PNG diff and supports the global `--format json` automation mode.
 Performance reports and budgets use versioned JSON contracts; hardware that
 differs from the budget reference is reported as auxiliary evidence.
+`performance compare` is the machine-independent gate: it pairs rounds of two
+builds measured alternately on the same machine, takes the median per-round p95
+change and applies only structural
+(count) limits from an optional budget.
 
 `publish` creates a self-contained Release build in the game's
 `dist/<RID>` directory. Existing output is replaced only after the new publish

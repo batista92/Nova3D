@@ -129,10 +129,63 @@ captured draw.
 The repository validation builds every probe but does not open graphical
 windows. `run-visual-regression.ps1` is the separate controlled-machine gate.
 
-## Performance budget gate
+## Release performance gate
 
-Run the renderer budget and the preserved headless physics regression on the
-controlled machine with:
+Absolute milliseconds depend on the machine and on its state: the same PC
+measured the identical CityBenchmark about 30% slower after an OS reinstall,
+a driver update and new background software. A release gate based only on
+absolute timings therefore works on one computer at one moment. The release
+gate is relative instead:
+
+```powershell
+.\eng\run-performance-comparison.ps1                 # previous v* tag vs HEAD
+.\eng\run-performance-comparison.ps1 -BaselineRef v0.3.0 -Rounds 7
+```
+
+The script checks out the baseline revision (default: the newest `v*` tag that
+is an ancestor of HEAD and is not HEAD) into a temporary git worktree under
+`artifacts/perf-baseline`, builds both CityBenchmark versions, and captures
+`-Rounds` reports per side (default 7). Rounds alternate the order
+(baseline/candidate, then candidate/baseline) so warm-up and thermal effects
+cancel, and both processes run at `AboveNormal` priority. It then runs:
+
+```powershell
+nova3d performance compare --baseline <reports> --candidate <reports> `
+  --budget .\Benchmarks\PerformanceBudgets\city-benchmark.json
+```
+
+| Check | Rule | Machine dependent? |
+|---|---|---|
+| Timings (frame, update, draw, shadow, world, post) | rounds are paired; the median per-round p95 change may not exceed +10% **and** +0.05 ms | no: both sides share the machine and session |
+| Structural counts (draws, triangles, shadow triangles/draws, candidates) | absolute limits from the budget | no: deterministic for the fixed scene |
+| Environment | all reports must have the same resolution, backend, adapter, profile, MSAA, OS and architecture | rejects mixed-machine comparisons |
+
+Why paired rounds: on the GTX 1660 SUPER/Windows reference machine, each
+benchmark process lands in one of two driver states for its whole lifetime
+(shadow CPU p95 about 0.16 ms or 0.5 ms, post 0.05 or 0.28 ms, frame p50 4.0 or
+5.3 ms) independent of code, focus, GPU clocks or CPU affinity; consecutive
+processes usually share the state. Comparing each side's median would compare
+different states whenever one side drew more "fast" runs; comparing each
+candidate run with the baseline run next to it does not. Calibration on that
+machine (5 rounds): unchanged rendering code (A/A, and v0.3.0 against 0.4.0)
+never exceeded a paired +2% on any metric, and an injected 0.8 ms update cost
+failed the gate at +18%.
+
+The CPU section timings include time the OpenGL driver blocks or queues work.
+Adding CPU work inside `Draw` can move work between sections or change the
+driver state, so judge a renderer change by all six metrics together, not by
+one section.
+
+Reports stay under `artifacts/performance/compare`. On failure, re-run on an
+idle machine first; if the same metric regresses again, profile it before
+accepting the change. Do not raise the tolerance to make a regression pass.
+The comparison cannot tell whether the scene is fast enough for a particular
+game's target hardware; that is a product budget measured on that hardware.
+
+## Reference-environment budget
+
+Run the absolute renderer budget and the preserved headless physics regression
+on the budget's reference machine with:
 
 ```powershell
 .\eng\run-performance-regression.ps1
@@ -167,8 +220,9 @@ nova3d --format json performance check .\artifacts\performance\city-benchmark.js
 
 Exit code `1` identifies every exceeded metric and returns an action. Hardware,
 backend or resolution different from the budget reference emits a warning: the
-result remains useful evidence, but only the recorded reference environment is
-the official gate. Never raise a budget merely to make a regression pass;
+result remains useful evidence for that environment only. Since 0.4 the
+absolute check is diagnostic, not the release gate; even on the reference GPU,
+an OS or driver change can move every timing. Never raise a budget merely to make a regression pass;
 profile and explain it first. The normative schemas are
 [nova3d.performance-report.1.schema.json](Schemas/nova3d.performance-report.1.schema.json)
 and [nova3d.performance-budget.1.schema.json](Schemas/nova3d.performance-budget.1.schema.json).

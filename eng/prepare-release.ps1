@@ -1,5 +1,7 @@
 [CmdletBinding()]
-param()
+param(
+    [ValidateRange(3, 50)] [int]$PerformanceRounds = 7
+)
 
 $ErrorActionPreference = 'Stop'
 $repository = Split-Path -Parent $PSScriptRoot
@@ -64,8 +66,12 @@ if ([string]$coreProject.Project.PropertyGroup.Version -ne $version) {
 if ($LASTEXITCODE -ne 0) { throw 'Repository validation failed.' }
 & (Join-Path $repository 'eng\run-visual-regression.ps1')
 if ($LASTEXITCODE -ne 0) { throw 'Visual regression failed.' }
-& (Join-Path $repository 'eng\run-performance-regression.ps1')
-if ($LASTEXITCODE -ne 0) { throw 'Performance regression failed.' }
+# Relative gate: previous release vs this commit on the same machine, so the result does
+# not depend on which computer prepares the release (see Docs/performance.md).
+& (Join-Path $repository 'eng\run-performance-comparison.ps1') -Rounds $PerformanceRounds
+if ($LASTEXITCODE -ne 0) { throw 'Relative performance gate failed.' }
+$baselineTag = @(& git -C $repository tag --list 'v*' --merged HEAD --sort=-version:refname |
+    Where-Object { (& git -C $repository rev-list -n 1 $_).Trim() -ne $sourceCommit }) | Select-Object -First 1
 
 $manifestPath = Assert-PackageHashes
 if ((Assert-CleanSource) -cne $sourceCommit) {
@@ -78,7 +84,7 @@ $provenance = [ordered]@{
     preparedAtUtc = [DateTime]::UtcNow.ToString('O')
     sha256Manifest = [IO.Path]::GetFileName($manifestPath)
     visualSuite = 'PASS (3 scenes)'
-    performanceSuite = 'PASS (CityBenchmark and physics)'
+    performanceSuite = "PASS (CityBenchmark relative to $baselineTag, $PerformanceRounds interleaved rounds; physics in repository validation)"
 }
 $provenancePath = Join-Path $packageDirectory 'RELEASE_PROVENANCE.json'
 [IO.File]::WriteAllText($provenancePath,

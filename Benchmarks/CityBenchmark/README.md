@@ -63,11 +63,22 @@ e o `.capture.json` ficam no diretório informado.
 
 ## Regressão de performance
 
+O gate de release é relativo e funciona em qualquer máquina com GPU: compila a
+release anterior (tag `v*`) e o commit atual e mede os dois alternadamente na
+mesma sessão. Detalhes em [Docs/performance.md](../../Docs/performance.md#release-performance-gate).
+
+```powershell
+.\eng\run-performance-comparison.ps1
+```
+
+O orçamento absoluto abaixo vale só no ambiente de referência do orçamento e
+serve como diagnóstico:
+
 ```powershell
 .\eng\run-performance-regression.ps1
 ```
 
-O gate aquece 180 frames e mede 240 frames fixos em 1280x720 sem MSAA. O
+O script aquece 180 frames e mede 240 frames fixos em 1280x720 sem MSAA. O
 relatório legível por IA fica em `artifacts/performance/city-benchmark.json` e
 é validado contra `Benchmarks/PerformanceBudgets/city-benchmark.json`. O script
 também preserva a regressão física headless; use `-SkipPhysics` apenas quando
