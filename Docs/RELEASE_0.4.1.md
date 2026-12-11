@@ -1,7 +1,8 @@
 # Nova3D 0.4.1 release checklist
 
-Status: candidate, not published. NuGet publication remains deferred by
-project decision.
+Status: candidate validated, not published. The packages were built and
+validated from commit `8f430c90c68370e44cbb51447c03b2ce020aedf1`; the tag must
+point to that commit. NuGet publication remains deferred by project decision.
 
 0.4.1 is a patch release with one fix: cascaded shadows on DesktopGL. There is
 no API change. See the [repository changelog](https://github.com/batista92/Nova3D/blob/main/CHANGELOG.md)
@@ -44,22 +45,46 @@ of 0.765 and a difference of 24.9.
 - [x] Fix commit `39cc2e3`: `eng/validate.ps1` passed (52 steps) and
   `eng/run-visual-regression.ps1` passed (3 scenes).
 - [ ] Windows and Linux CI ("Validate Nova3D") pass on the release revision.
-- [ ] `eng/prepare-release.ps1` passes on the release revision: repository
-  validation, the visual suite and the relative performance gate against
-  `v0.4.0`. Record the GPU, the resolution and the driver settings.
+- [x] `eng/prepare-release.ps1` passed on `8f430c9` on 2026-12-11:
+  - repository validation passed all 52 steps;
+  - the visual suite passed all 3 scenes, and the pbr-material-csm shadow
+    probe passed (ratio 0.765, difference 24.9);
+  - the relative performance gate passed: `PERFORMANCE COMPARE PASS` against
+    `v0.4.0` (`36c4e3d`) over 7 interleaved rounds, with all 6 timing
+    metrics and all 5 structural metrics within tolerance;
+  - every paired p95 was 3–7% lower than `v0.4.0` (frame interval 6.34 →
+    5.83 ms), with no regression.
+
+  Hardware and settings: Windows 11 (10.0.26300), DesktopGL, NVIDIA GeForce
+  GTX 1660 SUPER, 1280x720. NVIDIA "Threaded optimization" was Off and no
+  other GPU workload was running. The full log is kept with the local
+  packages (`prepare-release-0.4.1.log`).
 - [ ] A generated `--ui` game is published and smoke-tested on a clean target
   machine. This is carried over from 0.4.0 and is still open.
 
 ## Package identity and provenance
 
-- [ ] Build all five `.nupkg` files from one committed revision, and attach
-  `SHA256SUMS.txt` and `RELEASE_PROVENANCE.json`.
-- [ ] Confirm that every package and the generated template reference `0.4.1`.
+- [x] All five `.nupkg` files were built from one committed revision
+  (`8f430c9`). `RELEASE_PROVENANCE.json` was prepared at
+  2026-12-11T18:28:30Z. `SHA256SUMS.txt`:
+
+  ```text
+  4d907b9d7da697ab48b7a785cd3921bec13edc5331109c9794f06521d36717c5  Nova3D.0.4.1.nupkg
+  724dad6567de7fd6015ce0100f7640097ec4777ccdfee1c49e5f31b8187fce2f  Nova3D.Physics.Bepu.0.4.1.nupkg
+  94c76b3df50f1daeae388ccf57edc0fe375c04b7b877860a83d94c43683ed277  Nova3D.UI.Gum.0.4.1.nupkg
+  7c081f191db44fed88ab3f5f77902a063e01ce4aee6c6006e3b074e6d9e70499  Nova3D.Cli.0.4.1.nupkg
+  96d15195fc65dca79d3a0bfeb2d40c52c7f271614b612ddf25fe16e465532540  Nova3D.Templates.0.4.1.nupkg
+  ```
+
+- [x] Every package and the generated template reference `0.4.1`.
+  `eng/validate.ps1` checks this (`Test-ReleaseVersions`, package audit).
 - [ ] Attach all five packages to the GitHub Release.
 
 ## Tag and GitHub Release
 
-- [ ] Record the exact package-building commit SHA.
+- [x] Record the exact package-building commit SHA:
+  `8f430c90c68370e44cbb51447c03b2ce020aedf1`. This evidence update is a later
+  documentation-only commit, and the tag must not point to it.
 - [ ] Create `v0.4.1` on that commit only after candidate validation.
 - [ ] Create the GitHub Release from that tag with the shadow-fix migration
   steps for existing games, the five `.nupkg` archives and the SHA-256
