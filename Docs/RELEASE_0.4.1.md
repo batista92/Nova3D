@@ -1,8 +1,9 @@
 # Nova3D 0.4.1 release checklist
 
-Status: candidate validated, not published. The packages were built and
-validated from commit `8f430c90c68370e44cbb51447c03b2ce020aedf1`; the tag must
-point to that commit. NuGet publication remains deferred by project decision.
+Status: [GitHub Release v0.4.1](https://github.com/batista92/Nova3D/releases/tag/v0.4.1)
+was published on 2026-12-11. The packages were built and validated from commit
+`8f430c90c68370e44cbb51447c03b2ce020aedf1`, and the tag points to that commit.
+NuGet publication remains deferred by project decision.
 
 0.4.1 is a patch release with one fix: cascaded shadows on DesktopGL. There is
 no API change. See the [repository changelog](https://github.com/batista92/Nova3D/blob/main/CHANGELOG.md)
@@ -44,7 +45,9 @@ of 0.765 and a difference of 24.9.
 
 - [x] Fix commit `39cc2e3`: `eng/validate.ps1` passed (52 steps) and
   `eng/run-visual-regression.ps1` passed (3 scenes).
-- [ ] Windows and Linux CI ("Validate Nova3D") pass on the release revision.
+- [x] Windows and Linux CI ("Validate Nova3D") passed on `dbac420`. That
+  commit contains `8f430c9` plus a documentation-only evidence update, and the
+  two were pushed together, so CI did not run on `8f430c9` by itself.
 - [x] `eng/prepare-release.ps1` passed on `8f430c9` on 2026-12-11:
   - repository validation passed all 52 steps;
   - the visual suite passed all 3 scenes, and the pbr-material-csm shadow
@@ -78,17 +81,24 @@ of 0.765 and a difference of 24.9.
 
 - [x] Every package and the generated template reference `0.4.1`.
   `eng/validate.ps1` checks this (`Test-ReleaseVersions`, package audit).
-- [ ] Attach all five packages to the GitHub Release.
+- [x] All five packages, `SHA256SUMS.txt` and `RELEASE_PROVENANCE.json` are
+  attached to the GitHub Release. They are local-feed packages, not
+  published on nuget.org.
 
 ## Tag and GitHub Release
 
 - [x] Record the exact package-building commit SHA:
   `8f430c90c68370e44cbb51447c03b2ce020aedf1`. This evidence update is a later
   documentation-only commit, and the tag must not point to it.
-- [ ] Create `v0.4.1` on that commit only after candidate validation.
-- [ ] Create the GitHub Release from that tag with the shadow-fix migration
-  steps for existing games, the five `.nupkg` archives and the SHA-256
-  manifest.
-- [ ] Download the release assets and verify their hashes.
+- [x] `v0.4.1` was created on `8f430c9` after candidate validation. The GitHub
+  API resolves the tag to commit `8f430c90c68370e44cbb51447c03b2ce020aedf1`.
+  It is a lightweight tag created through `gh release create --target`, not
+  an annotated one.
+- [x] The GitHub Release was created from that tag, with the shadow-fix
+  migration steps for existing games, the five `.nupkg` archives, the
+  SHA-256 manifest and the provenance file.
+- [x] The release assets were downloaded again and checked: all five
+  `.nupkg` match `SHA256SUMS.txt`, and the manifest and provenance are
+  byte-identical to the local copies.
 
 Never publish or move a tag to make incomplete evidence appear complete.
