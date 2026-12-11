@@ -9,8 +9,11 @@ Atualizado em 2026-12-10. O histórico das Fases 1–7 (provas de conceito, gate
 > **Nova3D 1.0 é a versão com a qual lançamos publicamente um jogo 3D, feito em
 > grande parte por agentes, que um jogador não reconheça como protótipo.**
 
-O jogo que prova isso é o **jogo-âncora**: um jogo médio de exploração/ação em
-terceira pessoa, em repositório próprio, que consome somente pacotes Nova3D.
+O jogo que prova isso é o **jogo-âncora**: **Tracer Coast** (nome provisório),
+um shmup 3D de helicóptero com rolagem vertical e visual militar estilizado
+low-poly. Ele fica em repositório próprio (`TracerCoast`, ao lado deste) e
+consome somente pacotes Nova3D. Escolhido em 2026-12-10, no lugar da ideia
+inicial de exploração em terceira pessoa.
 O city builder, motivo original da ferramenta, passa a ser o objetivo da 2.0.
 
 ## Regra que guia todas as fases
@@ -42,7 +45,7 @@ v0.3.0                            PUBLICADA (pacotes locais + GitHub Release)
 v0.4.0 (correções de UI do Gum)   PUBLICADA (pacotes locais + GitHub Release)
 G9.1d apresentação em jogos novos PENDENTE
 Publicação no nuget.org           ADIADA desde a v0.3
-Jogo-âncora                       NÃO INICIADO
+Jogo-âncora (Tracer Coast)        BRIEF EM RASCUNHO
 ```
 
 Limites atuais que um jogo médio provavelmente vai cobrar (lista completa em
@@ -87,13 +90,14 @@ com brief escrito.
    tag e GitHub Release (tag em 36c4e3d, ver desvio no checklist)  CONCLUÍDO
    smoke em máquina limpa de um jogo --ui publicado                PENDENTE
 
-8.2 — Brief do jogo-âncora                            PLANEJADO
-   repositório externo via dotnet new nova3d --physics --ui --scene
-   nome, gênero, loop principal e fantasia do jogador
-   escopo do vertical slice (10 minutos jogáveis)
-   direção visual e fontes de assets (personagem, ambiente, áudio)
-   hardware-alvo e orçamento: resolução, FPS, memória
-   GAME_DESIGN.md preenchido e aprovado pelo product owner
+8.2 — Brief do jogo-âncora                            EM ANDAMENTO
+   repositório externo via dotnet new nova3d --physics --ui --scene  CONCLUÍDO (TracerCoast, template 0.4.0)
+   nome, gênero, loop principal e fantasia do jogador              RASCUNHO
+   escopo do vertical slice (10 minutos jogáveis)                  RASCUNHO
+   direção visual e fontes de assets (modelos, áudio, fontes)      RASCUNHO
+   hardware-alvo e orçamento: resolução, FPS, memória              A CONFIRMAR
+   necessidades esperadas da Nova3D (TracerCoast/NOVA3D_NEEDS.md)  RASCUNHO
+   GAME_DESIGN.md preenchido e aprovado pelo product owner         PENDENTE
 
 8.3 — G9.1d: apresentação em jogos novos              PENDENTE
    jogo 1: menus, settings e HUD do jogo-âncora
@@ -122,12 +126,13 @@ uma lista honesta do que a Nova3D não entregou.
 Entrega mínima no repositório do jogo:
 
 ```text
-personagem GLB animado (idle, andar, correr, ação) em terceira pessoa
-área com terreno/vegetação e pelo menos uma segunda cena carregável
-prefabs para o level; level descrito em cenas, não em código procedural
-interações: coleta, perigo, objetivo e ao menos um tipo de oponente ou obstáculo ativo
+uma fase de 6–8 minutos com rolagem contínua, dois ambientes e um chefe
+helicóptero do jogador e cerca de 5 tipos de inimigo, em GLB, com partes animadas
+cenário destrutível: troca por modelo destruído, detritos e explosões
+fase descrita em cenas e prefabs, não em código procedural
+armas com upgrades, power-ups, pontuação e tela de resultado com recorde
 menu, pausa, settings e HUD com identidade própria
-música e SFX; settings, bindings e progresso persistentes
+música e SFX; settings, bindings e recorde persistentes
 teclado e gamepad
 publish executável dentro do orçamento de performance do 8.2
 ```
