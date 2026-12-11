@@ -39,7 +39,7 @@ mudança no renderer sem rodar CityBenchmark e regressão visual.
 
 ```text
 v0.3.0                            PUBLICADA (pacotes locais + GitHub Release)
-v0.4.0 (correções de UI do Gum)   CANDIDATA validada; tag e GitHub Release pendentes
+v0.4.0 (correções de UI do Gum)   PUBLICADA (pacotes locais + GitHub Release)
 G9.1d apresentação em jogos novos PENDENTE
 Publicação no nuget.org           ADIADA desde a v0.3
 Jogo-âncora                       NÃO INICIADO
@@ -79,12 +79,13 @@ Objetivo: entregar o que já está pronto e transformar "e agora?" em um jogo
 com brief escrito.
 
 ```text
-8.1 — Release v0.4.0 (correções do Gum)               EM ANDAMENTO
+8.1 — Release v0.4.0 (correções do Gum)               CONCLUÍDO
    número: 0.4.0 (API aditiva, nova dependência KernSmith e mudanças
    de comportamento no tema; ver Docs/compatibility-0.4.md)        CONCLUÍDO
    CHANGELOG [0.4.0]; cinco pacotes coordenados                    CONCLUÍDO
    validate.ps1 -WindowedSmoke + prepare-release.ps1               ver Docs/RELEASE_0.4.0.md
-   tag e GitHub Release                                            PENDENTE
+   tag e GitHub Release (tag em 36c4e3d, ver desvio no checklist)  CONCLUÍDO
+   smoke em máquina limpa de um jogo --ui publicado                PENDENTE
 
 8.2 — Brief do jogo-âncora                            PLANEJADO
    repositório externo via dotnet new nova3d --physics --ui --scene
