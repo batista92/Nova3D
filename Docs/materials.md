@@ -32,9 +32,18 @@ Normal mapping reconstructs the tangent basis from world-position and UV
 derivatives. v0.2 supports `TEXCOORD_0` only. glTF alpha `BLEND` is currently
 rendered as opaque.
 
-`PBR.fx` contains both `PBR` and `PBRSkinned`. `GltfModelRenderer` selects the
-technique; game code should pass its `GltfSkeletonPose` instead of changing the
-effect technique or uploading `JointPalette` directly.
+`PBR.fx` contains `PBR`, `PBRSkinned` and `PBRInstanced`. `GltfModelRenderer`
+selects `PBR` or `PBRSkinned`; game code should pass its `GltfSkeletonPose`
+instead of changing the effect technique or uploading `JointPalette` directly.
+
+`InstancedGltfModelBatch` creates one `PbrMaterial` per glTF material with the
+`PBRInstanced` technique and the same factor/texture mapping as
+`GltfModelRenderer`, so an instanced placement shades like a single one (the
+`gltf-instanced-csm` capture checks pixel parity). All three techniques share one
+pixel shader and the same 11 samplers. `ApplySurface(world)` still receives the
+glTF node transform; the placement comes from the instance stream. A material
+used directly with `PBRInstanced` must be drawn with an `InstanceTransform`
+stream bound, as the batch does.
 
 ## Terrain material
 

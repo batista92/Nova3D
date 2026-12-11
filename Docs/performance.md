@@ -119,6 +119,16 @@ Run the complete controlled-GPU suite with:
 | `city-benchmark` | four-cascade CSM, chunked terrain, vegetation, water, HDR, bloom and FXAA |
 | `pbr-material-csm` | PBR metallic/dielectric/roughness response and PBR cascade bindings |
 | `gltf-static-animated` | generated GLB import, static PBR draw, skinned animation and static/skinned shadow techniques |
+| `gltf-instanced-csm` | `SceneModelBatchSet` and `InstancedGltfModelBatch`: 25 two-node GLB placements from a scene document (non-uniform node and placement scale, double-sided roof) through `PBRInstanced` and `InstancedModelShadow` with four real CSM cascades |
+
+Beyond its baseline, the `gltf-instanced-csm` capture exits with code 4 when any
+of three probes fails: the shadow-presence probe on ground shadowed by an
+instanced caster (`SHADOW PROBE`); pixel parity with the same frame drawn by one
+`GltfModelRenderer` per placement (`INSTANCING PARITY`: at most 0.2% of pixels
+differ by more than 24/255 and mean difference at most 0.25; measured 1 pixel,
+mean 0.0001, with 50 -> 2 lit and 200 -> 8 shadow draws); and zero managed
+allocation in `CascadedShadowMap.Update`/`Apply` and batch submission over 32
+steady-state frames (`ALLOCATION PROBE`).
 
 The GLB probe creates its tiny fixtures at runtime, then removes them after GPU
 resources are disposed. This avoids an external download or an asset-license
@@ -128,6 +138,42 @@ captured draw.
 
 The repository validation builds every probe but does not open graphical
 windows. `run-visual-regression.ps1` is the separate controlled-machine gate.
+
+## Static glTF instancing benchmark
+
+The benchmark host compares `InstancedGltfModelBatch` with one
+`GltfModelRenderer` per placement on a stage shaped like a scrolling shooter: 48
+generated low-poly GLBs (1-3 nodes each), 2,880 static placements on a 64 x 2,400
+unit strip, a large ground, four 2,048-pixel CSM cascades and a 60-degree rail
+camera (distance 70, 35-degree FOV) at 1280x720 without MSAA. Both paths cull
+each pass against the camera or cascade frustum. Four rounds alternate the path
+order inside one process (60 warm-up and 600 sampled frames along the whole rail
+per path and round), so both paths share driver state:
+
+```powershell
+dotnet run --project .\Benchmarks\Nova3D.Benchmarks\Nova3D.Benchmarks.csproj `
+  -c Release -- --instancing-benchmark .\artifacts\performance\gltf-instancing.json
+```
+
+It prints `INSTANCING BENCHMARK PASS|FAIL` and writes the JSON report. It exits
+with code 5 when the instanced path allocates in steady state (rounds 2-4) or does
+not reduce the maximum draw count. Measured on the GTX 1660 SUPER reference PC,
+Threaded optimization Off, with other desktop software running (CPU timings,
+not GPU time). Render counts are deterministic; timings are two separate runs:
+
+| Metric | Per placement | Instanced | Change |
+|---|---:|---:|---:|
+| draws, average / maximum | 1,176 / 1,423 | 387 / 415 | -67% / -71% |
+| shadow draws, average | 1,039 | 317 | -69% |
+| run A: draw CPU p50 / p95 | 4.41 / 7.57 ms | 3.03 / 5.52 ms | -31% / -27% |
+| run A: frame interval p50 / p95 | 4.85 / 8.35 ms | 3.46 / 6.31 ms | -29% / -24% |
+| run B: draw CPU p50 / p95 | 3.05 / 3.72 ms | 1.77 / 2.22 ms | -42% / -40% |
+| run B: frame interval p50 / p95 | 3.15 / 3.86 ms | 1.87 / 2.33 ms | -41% / -40% |
+| paired per-round p95 ratio, CPU / frame | | A 0.70 / 0.72, B 0.57 / 0.59 | |
+| steady-state draw allocation | 0 B | 0 B | |
+Triangles are unchanged (about 18,700 per frame). The remaining instanced draws
+are one per model primitive per pass (48 models x about 1.75 primitives x 5
+passes), which a single-mesh batch cannot reduce further.
 
 ## Release performance gate
 

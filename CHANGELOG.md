@@ -4,6 +4,41 @@ All notable changes to Nova3D are recorded in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `InstancedGltfModelBatch` (`Nova3D.Rendering.Models`): many static placements
+  of one `GltfModel` drawn with hardware instancing through the glTF PBR
+  materials, plus instanced casting into every CSM cascade. One draw per glTF
+  primitive per pass instead of one per placement; placements are culled per
+  XZ chunk and per instance against the camera or cascade light frustum, and
+  steady-state submission allocates nothing. Static meshes only: skinned
+  primitives and mirrored placements are rejected. On the scrolling-shooter-like
+  instancing benchmark (2,880 placements of 48 GLBs, four cascades, 1280x720)
+  draws fall from 1,176 to 387 on average and CPU draw p50 by 31-42% across two
+  runs ([performance.md](Docs/performance.md#static-gltf-instancing-benchmark)).
+- `PBRInstanced` technique in `PBR.fx` and `InstancedModelShadow` technique (with
+  a `World` parameter for the glTF node transform) in `InstancedShadow.fx`. Zero
+  added samplers; existing techniques are unchanged. Games that adopt the batch
+  must refresh their `Shaders/` copies of both files.
+- `SceneModelBatchSet` (`Nova3D.Production.Scenes.BuiltIns`): opt-in instancing
+  for game-selected static `nova3d.model` components, grouped by shared model
+  and `castShadows`. The scene format is unchanged.
+- `gltf-instanced-csm` visual baseline: a scene document of instanced two-node
+  GLBs with four real cascades. Its capture also asserts a cast shadow from an
+  instanced caster, pixel parity with the per-placement `GltfModelRenderer` path
+  and zero steady-state allocation (exit code 4 on failure).
+- `--instancing-benchmark OUTPUT.json` mode in the benchmark host, and the
+  headless `RenderingContractTests` regression in `eng/validate.ps1` and CI.
+
+### Fixed
+
+- `CascadedShadowMap.Update` and `Apply` no longer allocate per frame. 0.4.x
+  allocated 1,384 B per frame (936 B in `Update`: a camera `BoundingFrustum`,
+  `GetCorners()` and one `Vector3[8]` per cascade; 448 B in `Apply`: eight
+  interpolated parameter names). Cascade matrices are bit-identical to 0.4.1,
+  checked by `RenderingContractTests`; all existing visual baselines are
+  unchanged.
+
 ## [0.4.1] - 2026-12-11
 
 Patch release. No API change; all five packages and the generated template

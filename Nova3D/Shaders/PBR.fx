@@ -163,6 +163,49 @@ VertexShaderOutput SkinnedVertexShaderFunction(SkinnedVertexShaderInput input)
     return BuildVertexOutput(localPosition, localNormal, input.TextureCoordinate);
 }
 
+// Static glTF instancing (InstancedGltfModelBatch). World stays the glTF node
+// transform; each instance adds its placement in vertex stream 1, using the
+// same TEXCOORD1-4 row layout as InstanceTransform and InstancedShadow.fx.
+struct InstancedVertexShaderInput
+{
+    float4 Position : POSITION0;
+    float3 Normal : NORMAL0;
+    float2 TextureCoordinate : TEXCOORD0;
+    float4 InstanceRow0 : TEXCOORD1;
+    float4 InstanceRow1 : TEXCOORD2;
+    float4 InstanceRow2 : TEXCOORD3;
+    float4 InstanceRow3 : TEXCOORD4;
+};
+
+VertexShaderOutput InstancedVertexShaderFunction(InstancedVertexShaderInput input)
+{
+    float4x4 instance = float4x4(input.InstanceRow0, input.InstanceRow1,
+                                 input.InstanceRow2, input.InstanceRow3);
+    float4 worldPosition = mul(mul(input.Position, World), instance);
+    // Normals use the inverse transpose of node * instance. The node part is
+    // WorldInverseTranspose; the instance part is the cofactor matrix of its
+    // upper 3x3 (inverse transpose scaled by a positive determinant, because
+    // the batch rejects mirrored placements), so non-uniform instance scale
+    // keeps correct normals without a per-instance CPU inverse.
+    float3 r0 = input.InstanceRow0.xyz;
+    float3 r1 = input.InstanceRow1.xyz;
+    float3 r2 = input.InstanceRow2.xyz;
+    float3x3 instanceCofactor = float3x3(cross(r1, r2), cross(r2, r0), cross(r0, r1));
+    float3 nodeNormal = mul(float4(input.Normal, 0.0), WorldInverseTranspose).xyz;
+
+    VertexShaderOutput output;
+    output.WorldPosition = worldPosition.xyz;
+    output.Normal = normalize(mul(nodeNormal, instanceCofactor));
+    output.LightPosition0 = mul(worldPosition, LightViewProjection0);
+    output.LightPosition1 = mul(worldPosition, LightViewProjection1);
+    output.LightPosition2 = mul(worldPosition, LightViewProjection2);
+    output.LightPosition3 = mul(worldPosition, LightViewProjection3);
+    output.ViewDepth = -mul(worldPosition, View).z;
+    output.TextureCoordinate = input.TextureCoordinate;
+    output.Position = mul(mul(worldPosition, View), Projection);
+    return output;
+}
+
 float SampleShadowPcf(sampler2D shadowSampler, float4 lightPosition, float bias)
 {
     float3 projected = lightPosition.xyz / lightPosition.w;
@@ -382,6 +425,15 @@ technique PBRSkinned
     pass Pass0
     {
         VertexShader = compile VS_SHADERMODEL SkinnedVertexShaderFunction();
+        PixelShader = compile PS_SHADERMODEL PixelShaderFunction();
+    }
+}
+
+technique PBRInstanced
+{
+    pass Pass0
+    {
+        VertexShader = compile VS_SHADERMODEL InstancedVertexShaderFunction();
         PixelShader = compile PS_SHADERMODEL PixelShaderFunction();
     }
 }

@@ -57,6 +57,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PerformanceReportContractTe
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UiContractTests", "Benchmarks\UiContractTests\UiContractTests.csproj", "{9F876F21-D2E1-498B-BE86-C6DF2E17C307}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RenderingContractTests", "Benchmarks\RenderingContractTests\RenderingContractTests.csproj", "{5BABBF04-AE30-48C1-AF6C-A5E939A0983B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -355,6 +357,18 @@ Global
 		{9F876F21-D2E1-498B-BE86-C6DF2E17C307}.Release|x64.Build.0 = Release|Any CPU
 		{9F876F21-D2E1-498B-BE86-C6DF2E17C307}.Release|x86.ActiveCfg = Release|Any CPU
 		{9F876F21-D2E1-498B-BE86-C6DF2E17C307}.Release|x86.Build.0 = Release|Any CPU
+		{5BABBF04-AE30-48C1-AF6C-A5E939A0983B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5BABBF04-AE30-48C1-AF6C-A5E939A0983B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5BABBF04-AE30-48C1-AF6C-A5E939A0983B}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5BABBF04-AE30-48C1-AF6C-A5E939A0983B}.Debug|x64.Build.0 = Debug|Any CPU
+		{5BABBF04-AE30-48C1-AF6C-A5E939A0983B}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{5BABBF04-AE30-48C1-AF6C-A5E939A0983B}.Debug|x86.Build.0 = Debug|Any CPU
+		{5BABBF04-AE30-48C1-AF6C-A5E939A0983B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5BABBF04-AE30-48C1-AF6C-A5E939A0983B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5BABBF04-AE30-48C1-AF6C-A5E939A0983B}.Release|x64.ActiveCfg = Release|Any CPU
+		{5BABBF04-AE30-48C1-AF6C-A5E939A0983B}.Release|x64.Build.0 = Release|Any CPU
+		{5BABBF04-AE30-48C1-AF6C-A5E939A0983B}.Release|x86.ActiveCfg = Release|Any CPU
+		{5BABBF04-AE30-48C1-AF6C-A5E939A0983B}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -380,5 +394,6 @@ Global
 		{A07FCA19-6882-4F02-852D-A94AEA3AE0B4} = {66320409-64EC-F7C5-3DEF-65E7510DAAD1}
 		{3450C4EA-7251-4F5D-9CAF-00876BCCB96B} = {66320409-64EC-F7C5-3DEF-65E7510DAAD1}
 		{9F876F21-D2E1-498B-BE86-C6DF2E17C307} = {66320409-64EC-F7C5-3DEF-65E7510DAAD1}
+		{5BABBF04-AE30-48C1-AF6C-A5E939A0983B} = {66320409-64EC-F7C5-3DEF-65E7510DAAD1}
 	EndGlobalSection
 EndGlobal

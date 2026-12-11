@@ -48,6 +48,8 @@ jobs:
         run: dotnet run --project Benchmarks/UiContractTests/UiContractTests.csproj -c Release
       - name: Persistence contracts
         run: dotnet run --project Benchmarks/PersistenceContractTests/PersistenceContractTests.csproj -c Release
+      - name: Rendering CPU contracts
+        run: dotnet run --project Benchmarks/RenderingContractTests/RenderingContractTests.csproj -c Release
       - name: Visual and performance data contracts
         shell: bash
         run: |

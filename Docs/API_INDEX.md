@@ -38,7 +38,8 @@ Read [rendering.md](rendering.md). See the
 | `InstanceTransform` | GPU instance transform vertex. | Value type; no disposal. |
 | `InstancedMeshBatch` | Spatially culled single-LOD instance batch. | Owner of instance buffer; conditionally owns mesh, default `true`. |
 | `LodInstancedMeshBatch` | Spatial culling plus distance LOD for instances. | Owner of instance buffers; conditionally owns LOD meshes, default `true`. |
-| `CascadedShadowMap` | Four-cascade directional shadow resources and matrices. | Owner of render targets; dispose on graphics thread. |
+| `InstancedGltfModelBatch` | Many static placements of one `GltfModel`: chunk + instance frustum culling, one PBR draw per primitive (`PBRInstanced`) and one cascade-depth draw per primitive (`InstancedModelShadow`). Static meshes only. | Owner of its instance buffer, rasterizer state and material objects; borrows model, effects, light and IBL. |
+| `CascadedShadowMap` | Four-cascade directional shadow resources and matrices; `Update` and `Apply` allocate nothing per frame. | Owner of render targets; dispose on graphics thread. |
 | `HdrPostProcessPipeline` | HDR target, bloom, FXAA and final composition. | Owner of targets and `SpriteBatch`; borrows effect. |
 | `WaterMaterial` | Transparent animated water shader bindings. | Borrower; effect/textures are external. |
 | `WaterRenderer` | Water mesh pass with explicit transparent states. | Conditionally owns mesh, default `true`; borrows material. |
@@ -149,6 +150,7 @@ Read [scenes.md](scenes.md).
 | `SceneBuiltInComponentRegistration` | Explicit registration for Nova3D camera/light/spawn/tag and optional model. | Static utility; registry borrows descriptors. |
 | `SceneModelComponentDescriptor` | Validates and creates a renderable GLB/glTF through injected factories. | Descriptor borrows factories; configured ownership controls loaded models. |
 | `SceneModelComponent` | Model renderer, authored flags and world transform. | Scene-owned; owns renderer and conditionally owns model. |
+| `SceneModelBatchSet` | Opt-in instancing: groups game-selected static model components by shared model and shadow flag into `InstancedGltfModelBatch` objects. | Owner of its batches; borrows models. Dispose before the scene instance and its cache. |
 | `SceneCameraComponent` | `Camera3D` plus primary-camera intent. | Scene-owned value; no disposable resource. |
 | `SceneDirectionalLightComponent` | Directional light plus shadow intent. | Scene-owned value; no disposable resource. |
 | `SceneSpawnPoint` | Gameplay spawn kind and resolved world transform. | Scene-owned value; no disposable resource. |
@@ -326,6 +328,7 @@ are CPU timings, not GPU timings.
 | Build a normal frame | `Camera3D`, `RenderContext`, `RenderStatistics` |
 | Load a static model | `GltfImporter`, `GltfModel`, `GltfModelRenderer` |
 | Repeat many objects | `InstancedMeshBatch` or `LodInstancedMeshBatch` |
+| Repeat a static GLB with PBR and CSM | `InstancedGltfModelBatch` or, from a scene, `SceneModelBatchSet` |
 | Render/edit terrain | `ChunkedTerrain`, one shared `IHeightProvider` |
 | Hot reload a runtime asset | `FileAssetManager`, `AssetHandle<T>` |
 | Simulate a rolling object | `BepuPhysicsWorld`, `BepuBody` |

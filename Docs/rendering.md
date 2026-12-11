@@ -51,6 +51,63 @@ transforms to dynamic buffers. LOD distances must be ascending and below the
 cull distance. Supply realistic `BoundsRadius` and `BoundsOffset`; incorrect
 bounds cause visible popping, not a shadow or camera problem.
 
+### Static glTF instancing
+
+`InstancedGltfModelBatch` draws many static placements of one `GltfModel`
+through the glTF PBR materials and casts them into every CSM cascade. A
+`GltfModelRenderer` per placement costs one draw per primitive per placement in
+the lit pass and in each of the four cascades; the batch costs one draw per
+primitive per pass, whatever the number of visible placements.
+
+```csharp
+// Load: one batch per repeated GLB, from game-owned world transforms.
+var palms = new InstancedGltfModelBatch(GraphicsDevice, palmModel, palmTransforms,
+    pbrEffect, sun, environment);
+
+// Draw: shadows with InstancedShadow.fx, lit pass with PBR.fx.
+shadows.Update(camera, sun);
+for (var cascade = 0; cascade < CascadedShadowMap.CascadeCount; cascade++)
+{
+    shadows.BeginCascade(cascade);
+    palms.DrawShadows(renderContext, instancedShadowEffect, shadows.GetLightViewProjection(cascade));
+}
+shadows.End();
+shadows.Apply(pbrEffect);
+palms.Draw(renderContext);
+```
+
+- Culling: placements are grouped in square XZ chunks (`chunkSize`, default 64
+  world units). Each pass tests the batch bounds, then each chunk, then each
+  placement sphere in partially visible chunks, against the camera frustum
+  (`Draw`) or the cascade's light frustum (`DrawShadows`). Visible transforms
+  are uploaded to one dynamic buffer with `SetDataOptions.Discard` per pass.
+  Steady-state `Draw` and `DrawShadows` allocate nothing.
+- Techniques: `PBRInstanced` in `PBR.fx` and `InstancedModelShadow` in
+  `InstancedShadow.fx`. The effect `World` parameter holds each glTF node
+  transform; the instance stream (`InstanceTransform`, `TEXCOORD1`-`TEXCOORD4`)
+  holds the placement. The batch selects and restores the shadow technique and
+  throws `InvalidOperationException` when an effect lacks a technique (an
+  outdated game copy of the shader).
+- Statistics: each submitted draw is recorded once with its instance count;
+  shadow draws use `shadow: true`.
+- Ownership: the batch owns its instance buffer, rasterizer state and material
+  objects. It borrows the model, effects, light and IBL; dispose it before the
+  model.
+
+Limits (0.5): static meshes only. Skinned primitives are rejected
+(`ArgumentException`); node animation is not evaluated, the glTF rest pose is
+drawn. Placements are copied at construction: rebuild the batch to move, add or
+remove one. Placements must be finite, affine and not mirrored (positive
+determinant); a mirrored placement would invert winding and normals, so it is
+rejected instead of drawn inside out. There is no per-placement LOD, tint or
+visibility flag. Alpha `BLEND` stays opaque, as in `GltfModelRenderer`. The
+batch needs the HiDef profile (hardware instancing). Draw count scales with
+models x primitives x passes: 50 different GLBs still cost about 50 x primitives
+draws per pass.
+
+For scene documents, `SceneModelBatchSet` builds the batches from
+`nova3d.model` components; see [scenes.md](scenes.md#instancing-static-models).
+
 ## Shadows
 
 `CascadedShadowMap.CascadeCount` is fixed at four in v0.2. Call `Update`, render
@@ -59,6 +116,12 @@ receivers. Do not infer shadow coverage from screen distance: diagnose cascade
 selection, light-space XY/Z coverage and receiver normals separately.
 Casters and receivers share one depth convention, plain light-space z/w in
 [0, 1] on every backend; see [shaders.md](shaders.md#shadow-depth-convention).
+
+`Update` and `Apply` allocate no managed memory per frame (since 0.5; 0.4.x
+allocated about 1.4 KB per frame: a camera `BoundingFrustum`, corner arrays and
+interpolated parameter names). The cascade matrices are bit-identical to 0.4.1.
+`Camera3D.Frustum` still returns a new `BoundingFrustum` on every access; per-frame
+code should keep one `BoundingFrustum` and assign its `Matrix` instead.
 
 ## Statistics
 

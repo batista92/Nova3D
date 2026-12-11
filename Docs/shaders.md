@@ -20,6 +20,23 @@ parameter and `BLENDINDICES0`/`BLENDWEIGHT0` semantics. On DirectX the complete
 PBR pixel path uses `ps_4_0`; its vertex path remains `vs_4_0_level_9_1`, which
 is the profile used to establish the 48-joint portable limit.
 
+Static glTF instancing (`InstancedGltfModelBatch`) adds **zero samplers** and
+no interpolator: `PBRInstanced` (`PBR.fx`) and `InstancedModelShadow`
+(`InstancedShadow.fx`) read the placement from vertex stream 1 as four rows in
+`TEXCOORD1`-`TEXCOORD4`, the same layout as `InstanceTransform` and the existing
+`InstancedShadow` technique. Both apply the effect's `World` (the glTF node
+transform) first and the placement second. `PBRInstanced` transforms normals by
+`WorldInverseTranspose` and then by the cofactor matrix of the placement's upper
+3x3, which is its inverse transpose scaled by a positive determinant, so
+non-uniform placement scale keeps correct normals without a per-instance CPU
+inverse. Mirrored placements are rejected on the CPU for that reason.
+
+Games copy these files into their own `Shaders/` folder (the template does it
+at creation). A game that adopts `InstancedGltfModelBatch` must refresh its
+`PBR.fx` and `InstancedShadow.fx` copies; the batch throws
+`InvalidOperationException` naming the missing technique otherwise. The new
+techniques are appended, so existing default techniques do not change.
+
 The four terrain layers already consume eight samplers because every layer has
 an albedo-height and a normal-AO-roughness texture. Do not add a fifth terrain
 layer without redesigning the texture representation and validating every
@@ -48,8 +65,8 @@ Every shadow writer and receiver uses the same depth value on every backend:
 the light-space `z / w` from the MonoGame light view-projection. Its range is
 [0, 1] on DirectX and DesktopGL alike.
 
-- Writers (`ShadowDepth.fx`, `InstancedShadow.fx`) store `clip.z / clip.w` in
-  the `SurfaceFormat.Single` cascade and clear to 1.0.
+- Writers (`ShadowDepth.fx`, both `InstancedShadow.fx` techniques) store
+  `clip.z / clip.w` in the `SurfaceFormat.Single` cascade and clear to 1.0.
 - Receivers (`PBR.fx`, `Terrain.fx`, `Vegetation.fx`, `LargeTerrain.fx`)
   compute `projected.z = lightPosition.z / lightPosition.w`. They treat values
   outside (0, 1) as uncovered and test `projected.z - bias <= storedDepth`.
@@ -60,6 +77,10 @@ the light-space `z / w` from the MonoGame light view-projection. Its range is
 
 The `pbr-material-csm` capture enforces this end to end: its shadow-presence
 probe fails when cast shadows disappear (see [validation.md](validation.md)).
+The `gltf-instanced-csm` capture runs the same probe on an instanced caster;
+re-introducing the old `* 0.5 + 0.5` remap in `InstancedModelShadow` alone
+fails both its shadow probe (luma ratio 1.000) and its parity check (6.7% of
+pixels changed).
 
 ## Hot reload
 

@@ -29,6 +29,11 @@ materiais double-sided e registra draws/triangulos no `RenderStatistics`. Ele
 nao assume ownership de `GltfModel`; o asset manager ou o chamador continuam
 responsaveis por seu lifetime.
 
+Para muitas copias estaticas do mesmo modelo (vegetacao, casas, conteineres),
+use `InstancedGltfModelBatch`: um draw por primitiva por passe (PBR e cada
+cascata do CSM) em vez de um draw por copia. Apenas meshes estaticas; modelos
+skinned sao rejeitados. Veja [rendering.md](rendering.md#static-gltf-instancing).
+
 O modelo preserva transforms da hierarquia, instancias de meshes e indices de
 material. `GltfModel.Dispose()` libera meshes e texturas importadas.
 

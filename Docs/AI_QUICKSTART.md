@@ -143,6 +143,8 @@ and documentation together. Never silently work around the limit.
 
 - Do not allocate per instance per frame.
 - Use spatial queries before large per-instance frustum loops.
+- Batch repeated static GLBs with `InstancedGltfModelBatch` (PBR + CSM); one
+  `GltfModelRenderer` per copy costs a draw per primitive per copy per pass.
 - Use squared distance for LOD selection.
 - Update dynamic instance buffers only for visible instances.
 - Do not recreate HUD controls during update.

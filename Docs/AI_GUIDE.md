@@ -111,7 +111,9 @@ general engine conventions or speculative abstractions.
 
 ## Instancing, culling and LOD
 
-- Use instancing for repeated meshes.
+- Use instancing for repeated meshes. For repeated static GLBs with PBR and CSM,
+  use `InstancedGltfModelBatch` (or `SceneModelBatchSet` from scene components)
+  instead of one `GltfModelRenderer` per copy. It rejects skinned models.
 - Use spatial queries before per-instance frustum checks at large counts.
 - Culling bounds must match the rendered object and its transform.
 - LOD selection uses squared distance; do not add square roots in hot loops.

@@ -381,6 +381,45 @@ as `OperationCanceledException` after reverse-order rollback; it is not wrapped
 as a component failure. GPU factories remain synchronous on the graphics
 thread—the token provides cooperative cancellation, not background GPU work.
 
+## Instancing static models
+
+Every `nova3d.model` component owns its own `GltfModelRenderer`, so a scene with
+thousands of props costs one draw per glTF primitive per prop in the lit pass
+and in each shadow cascade. `SceneModelBatchSet` is the opt-in instanced path.
+The scene format does not change; the game decides which components are static:
+
+```csharp
+var models = SceneModelComponentDescriptor.CreateCached(resolver, cache,
+    model => new GltfModelRenderer(model, pbrEffect, sun, environment));
+// ... prepare and instantiate the scene ...
+var scenery = scene.GetComponents<SceneModelComponent>()
+    .Where(model => IsStaticScenery(model)) // game rule, for example a tag
+    .ToArray();
+var batches = SceneModelBatchSet.Create(scenery, (model, transforms) =>
+    new InstancedGltfModelBatch(GraphicsDevice, model, transforms, pbrEffect, sun, environment));
+
+// Per frame: batches.DrawShadows(context, instancedShadowEffect, lightViewProjection)
+// in each cascade and batches.Draw(context) in the lit pass. Do not draw the
+// components in batches.Components again.
+```
+
+- Components are grouped by shared `GltfModel` instance and `castShadows`;
+  models are shared only when the descriptor loads them through one
+  `SceneAssetCache<GltfModel>` (`CreateCached`). Each group becomes one
+  `InstancedGltfModelBatch` with the components' current world transforms.
+  Groups with `castShadows: false` never enter the cascades.
+- Components with `visible: false` at creation are skipped and stay with the
+  game. The set is a snapshot: later changes to a component's transform,
+  `Visible` or `CastsShadows` are not observed. Rebuild the set, or keep
+  destructible and moving models on their own `SceneModelComponent` path.
+- Static meshes only: a skinned model makes `InstancedGltfModelBatch` throw.
+- The set owns its batches and borrows the models. Dispose it before the scene
+  instance and the cache, on the graphics thread.
+
+A game that keeps its own placement data can skip the scene helper and build
+`InstancedGltfModelBatch` directly from any list of world matrices; see
+[rendering.md](rendering.md#static-gltf-instancing).
+
 ## Prefabs (G2.4)
 
 A prefab is another `scene/1` file under the configured `Assets` root. Attach

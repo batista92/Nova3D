@@ -826,6 +826,7 @@ try {
         $uiContractTests = Join-Path $repository 'Benchmarks\UiContractTests\UiContractTests.csproj'
         $audioContractTests = Join-Path $repository 'Benchmarks\AudioContractTests\AudioContractTests.csproj'
         $persistenceContractTests = Join-Path $repository 'Benchmarks\PersistenceContractTests\PersistenceContractTests.csproj'
+        $renderingContractTests = Join-Path $repository 'Benchmarks\RenderingContractTests\RenderingContractTests.csproj'
         $visualCaptureContractTests = Join-Path $repository 'Benchmarks\VisualCaptureContractTests\VisualCaptureContractTests.csproj'
         $visualRegressionContractTests = Join-Path $repository 'Benchmarks\VisualRegressionContractTests\VisualRegressionContractTests.csproj'
         $performanceReportContractTests = Join-Path $repository 'Benchmarks\PerformanceReportContractTests\PerformanceReportContractTests.csproj'
@@ -881,6 +882,10 @@ try {
             @('run', '--project', $persistenceContractTests, '-c', 'Release') +
             (Get-RestoreArguments)) -ShowResult
 
+        Invoke-DotNetStep 'rendering CSM fit and instance culling regression' (
+            @('run', '--project', $renderingContractTests, '-c', 'Release') +
+            (Get-RestoreArguments)) -ShowResult
+
         Invoke-DotNetStep 'visual capture contract regression' (
             @('run', '--project', $visualCaptureContractTests, '-c', 'Release') +
             (Get-RestoreArguments)) -ShowResult
@@ -912,19 +917,22 @@ try {
 
         $pbrShader = Join-Path $repository 'Nova3D\Shaders\PBR.fx'
         $shadowShader = Join-Path $repository 'Nova3D\Shaders\ShadowDepth.fx'
+        $instancedShadowShader = Join-Path $repository 'Nova3D\Shaders\InstancedShadow.fx'
         $animatedShaderRoot = Join-Path $repository 'Benchmarks\SkinningSpike\obj\animated-render'
-        Invoke-DotNetStep 'animated renderer shaders DesktopGL' @(
+        Invoke-DotNetStep 'animated and instanced renderer shaders DesktopGL' @(
             'mgcb', '/quiet', '/rebuild', '/platform:DesktopGL', '/profile:HiDef',
             ("/outputDir:{0}" -f (Join-Path $animatedShaderRoot 'gl\bin')),
             ("/intermediateDir:{0}" -f (Join-Path $animatedShaderRoot 'gl\obj')),
             ("/build:{0}" -f $pbrShader),
-            ("/build:{0}" -f $shadowShader))
-        Invoke-DotNetStep 'animated renderer shaders DirectX' @(
+            ("/build:{0}" -f $shadowShader),
+            ("/build:{0}" -f $instancedShadowShader))
+        Invoke-DotNetStep 'animated and instanced renderer shaders DirectX' @(
             'mgcb', '/quiet', '/rebuild', '/platform:Windows', '/profile:HiDef',
             ("/outputDir:{0}" -f (Join-Path $animatedShaderRoot 'dx\bin')),
             ("/intermediateDir:{0}" -f (Join-Path $animatedShaderRoot 'dx\obj')),
             ("/build:{0}" -f $pbrShader),
-            ("/build:{0}" -f $shadowShader))
+            ("/build:{0}" -f $shadowShader),
+            ("/build:{0}" -f $instancedShadowShader))
 
         if (-not $SkipPhysicsBenchmark) {
             Invoke-DotNetStep 'physics regression benchmark' (

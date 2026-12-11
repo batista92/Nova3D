@@ -11,6 +11,7 @@ using Nova3D.UI.Gum;
 using Nova3D.Benchmarks.Validation.Pbr;
 using Nova3D.Benchmarks.Validation.VisualCoverage;
 using Nova3D.Benchmarks.Validation.Performance;
+using Nova3D.Benchmarks.Validation.Instancing;
 using System.Diagnostics;
 
 namespace Nova3D.Benchmarks;
@@ -19,7 +20,8 @@ public enum VisualBenchmarkScene
 {
     City,
     Pbr,
-    Gltf
+    Gltf,
+    GltfInstanced
 }
 
 public sealed class Nova3DBenchmarkGame : Game
@@ -31,6 +33,9 @@ public sealed class Nova3DBenchmarkGame : Game
     private LargeWorldScene? _scene;
     private PbrScene? _pbrScene;
     private GltfVisualScene? _gltfScene;
+    private InstancedGltfVisualScene? _instancedScene;
+    private GltfInstancingBenchmark? _instancingBenchmark;
+    private readonly string? _instancingReportPath;
     private ResourceLibrary? _resources;
     private ShaderLibrary? _shaders;
     private GumUiSpike? _ui;
@@ -48,11 +53,13 @@ public sealed class Nova3DBenchmarkGame : Game
     public Nova3DBenchmarkGame(
         string? captureDirectory = null,
         VisualBenchmarkScene captureScene = VisualBenchmarkScene.City,
-        string? performanceReportPath = null)
+        string? performanceReportPath = null,
+        string? instancingReportPath = null)
     {
         _captureDirectory = captureDirectory;
         _captureScene = captureScene;
         _performanceReportPath = performanceReportPath;
+        _instancingReportPath = instancingReportPath;
         _capturePlan = captureDirectory is null
             ? null
             : new VisualCapturePlan(
@@ -61,6 +68,7 @@ public sealed class Nova3DBenchmarkGame : Game
                     VisualBenchmarkScene.City => "city-benchmark",
                     VisualBenchmarkScene.Pbr => "pbr-material-csm",
                     VisualBenchmarkScene.Gltf => "gltf-static-animated",
+                    VisualBenchmarkScene.GltfInstanced => "gltf-instanced-csm",
                     _ => throw new ArgumentOutOfRangeException(nameof(captureScene))
                 },
                 1280,
@@ -68,7 +76,8 @@ public sealed class Nova3DBenchmarkGame : Game
                 seed: 9127,
                 fixedTimeStep: TimeSpan.FromTicks(TimeSpan.TicksPerSecond / 60),
                 warmupFrames: captureScene == VisualBenchmarkScene.City ? 120 : 60);
-        bool automatedBenchmark = _capturePlan is not null || performanceReportPath is not null;
+        bool automatedBenchmark = _capturePlan is not null || performanceReportPath is not null ||
+            instancingReportPath is not null;
         _logger = new FileLogger(Path.Combine(AppContext.BaseDirectory, "Logs", "nova3d-benchmarks.log"));
         _fileAssets = new FileAssetManager(_logger);
         _configuration = ConfigurationLoader.LoadOrDefault(
@@ -113,6 +122,9 @@ public sealed class Nova3DBenchmarkGame : Game
             return;
         }
 
+        if (_instancingReportPath is not null)
+            return;
+
         if (_performanceReportPath is not null)
         {
             _performance = new PerformanceReportSession(GraphicsDevice, _performanceReportPath);
@@ -149,6 +161,17 @@ public sealed class Nova3DBenchmarkGame : Game
         _shaders.Load("instanced-shadow", "Shaders/InstancedShadow");
         _shaders.Load("post-process", "Shaders/PostProcess");
         _shaders.Load("pbr", "Shaders/PBR");
+        if (_instancingReportPath is not null)
+        {
+            _instancingBenchmark = new GltfInstancingBenchmark(
+                GraphicsDevice,
+                _shaders.Get("pbr"),
+                _shaders.Get("shadow-depth"),
+                _shaders.Get("instanced-shadow"),
+                _instancingReportPath);
+            _logger.Log(LogLevel.Information, "Game", "glTF instancing benchmark loaded.");
+            return;
+        }
         switch (_captureScene)
         {
             case VisualBenchmarkScene.City:
@@ -179,6 +202,13 @@ public sealed class Nova3DBenchmarkGame : Game
                     _shaders.Get("pbr"),
                     _shaders.Get("shadow-depth"));
                 break;
+            case VisualBenchmarkScene.GltfInstanced:
+                _instancedScene = new InstancedGltfVisualScene(
+                    GraphicsDevice,
+                    _shaders.Get("pbr"),
+                    _shaders.Get("shadow-depth"),
+                    _shaders.Get("instanced-shadow"));
+                break;
             default:
                 throw new ArgumentOutOfRangeException();
         }
@@ -189,11 +219,18 @@ public sealed class Nova3DBenchmarkGame : Game
     {
         // File-backed resources are polled and swapped on the graphics thread.
         _fileAssets.Update();
+        if (_instancingBenchmark is not null)
+        {
+            base.Update(gameTime);
+            return;
+        }
+
         if (_capture is not null)
         {
             _scene?.Update(gameTime, Window, acceptInput: false);
             _pbrScene?.Update(gameTime, Window, acceptInput: false);
             _gltfScene?.Update(gameTime);
+            _instancedScene?.Update();
             base.Update(gameTime);
             return;
         }
@@ -230,6 +267,20 @@ public sealed class Nova3DBenchmarkGame : Game
         _scene?.Draw(GraphicsDevice.Viewport.AspectRatio);
         _pbrScene?.Draw(GraphicsDevice.Viewport.AspectRatio);
         _gltfScene?.Draw();
+        _instancedScene?.Draw();
+        if (_instancingBenchmark is not null)
+        {
+            _instancingBenchmark.Draw();
+            if (_instancingBenchmark.Completed)
+            {
+                Console.WriteLine(_instancingBenchmark.Summary);
+                _logger.Log(_instancingBenchmark.Passed ? LogLevel.Information : LogLevel.Error, "Performance",
+                    _instancingBenchmark.Summary);
+                if (!_instancingBenchmark.Passed)
+                    ExitCode = 5;
+                Exit();
+            }
+        }
         double drawCpuMilliseconds = Stopwatch.GetElapsedTime(drawStart).TotalMilliseconds;
         _uiHost?.Draw();
         VisualCaptureResult? captureResult = _capture?.CompleteFrame();
@@ -241,6 +292,8 @@ public sealed class Nova3DBenchmarkGame : Game
             _logger.Log(LogLevel.Information, "Capture", message);
             if (_pbrScene is not null)
                 AssertShadowPresence(captureResult);
+            if (_instancedScene is not null)
+                AssertInstancedScene(captureResult);
             Exit();
         }
         if (_performance is not null && _scene is not null)
@@ -283,6 +336,53 @@ public sealed class Nova3DBenchmarkGame : Game
             ExitCode = 3;
     }
 
+    /// <summary>
+    /// The instanced glTF capture asserts three things beyond its baseline: a cast
+    /// shadow from an instanced caster on the ground, pixel parity with the same
+    /// frame drawn through one GltfModelRenderer per placement, and zero managed
+    /// allocation in CSM update/apply and batch submission after warm-up.
+    /// </summary>
+    private void AssertInstancedScene(VisualCaptureResult captureResult)
+    {
+        InstancedGltfVisualScene scene = _instancedScene!;
+        int width = captureResult.Metadata.Width;
+        int height = captureResult.Metadata.Height;
+        Color[] instancedPixels = new Color[width * height];
+        GraphicsDevice.GetBackBufferData(instancedPixels);
+        bool passed = true;
+
+        ShadowProbeResult shadow = ShadowPresenceProbe.Evaluate(
+            instancedPixels, width, height, scene.GetShadowProbePoints(GraphicsDevice.Viewport));
+        Console.WriteLine(shadow.Message);
+        _logger.Log(shadow.Passed ? LogLevel.Information : LogLevel.Error, "Capture", shadow.Message);
+        passed &= shadow.Passed;
+
+        int instancedDraws = scene.InstancedDraws;
+        int instancedShadowDraws = scene.InstancedShadowDraws;
+        using RenderTarget2D reference = new(GraphicsDevice, width, height, false,
+            SurfaceFormat.Color, DepthFormat.Depth24);
+        (int referenceDraws, int referenceShadowDraws) = scene.DrawReference(reference);
+        Color[] referencePixels = new Color[width * height];
+        reference.GetData(referencePixels);
+        InstancingParityResult parity = InstancingParityProbe.Evaluate(instancedPixels, referencePixels);
+        string parityMessage = parity.Message + $" | lit draws {referenceDraws} -> {instancedDraws}" +
+            $" | shadow draws {referenceShadowDraws} -> {instancedShadowDraws}";
+        bool drawsReduced = instancedDraws < referenceDraws && instancedShadowDraws < referenceShadowDraws;
+        Console.WriteLine(parityMessage);
+        _logger.Log(parity.Passed && drawsReduced ? LogLevel.Information : LogLevel.Error, "Capture", parityMessage);
+        passed &= parity.Passed && drawsReduced;
+
+        bool allocationFree = scene.AllocationSamples > 0 && scene.MaxCascadeAllocation == 0 &&
+                              scene.MaxBatchAllocation == 0;
+        string allocationMessage = $"ALLOCATION PROBE {(allocationFree ? "PASS" : "FAIL")} | frames {scene.AllocationSamples}" +
+            $" | CSM update+apply max {scene.MaxCascadeAllocation} B | instanced shadows+lit max {scene.MaxBatchAllocation} B";
+        Console.WriteLine(allocationMessage);
+        _logger.Log(allocationFree ? LogLevel.Information : LogLevel.Error, "Capture", allocationMessage);
+        passed &= allocationFree;
+        if (!passed)
+            ExitCode = 4;
+    }
+
     /// <summary>Process exit code: nonzero when a capture assertion failed.</summary>
     public int ExitCode { get; private set; }
 
@@ -298,6 +398,10 @@ public sealed class Nova3DBenchmarkGame : Game
         _pbrScene = null;
         _gltfScene?.Dispose();
         _gltfScene = null;
+        _instancedScene?.Dispose();
+        _instancedScene = null;
+        _instancingBenchmark?.Dispose();
+        _instancingBenchmark = null;
         _shaders?.Clear();
         _shaders = null;
         _resources?.Clear();

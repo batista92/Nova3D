@@ -20,8 +20,11 @@ The repository flow validates:
 3. the CPU-only scene, prefab, asset and authored sample regression, plus input,
    audio, persistence, visual-capture-plan, visual-comparison and performance
    report/budget contracts;
-4. the skinning palette CPU/allocation regression and 48-joint shader probes
-   for DesktopGL and DirectX HiDef;
+4. the rendering CPU contract (`RenderingContractTests`: CSM cascade fit
+   bit-identical to 0.4.1 and allocation-free, instance chunk culling equal to a
+   brute-force frustum test and allocation-free), the skinning palette
+   CPU/allocation regression, and the 48-joint skinning plus PBR, shadow and
+   instanced-shadow shader builds for DesktopGL and DirectX HiDef;
 5. the headless physics regression benchmark;
 6. Release builds of all projects under `Samples/`, including `DataDrivenScene`
    and `SceneFlow`, followed by a headless `SceneFlow --smoke` lifecycle check;
@@ -80,20 +83,23 @@ This restores and builds the game in Release, including its MGCB content. It
 does not launch a graphical window, judge visual output or replace manual input,
 audio and clean-machine publish testing.
 
-Run the committed PBR/CSM, terrain/vegetation, water/PostFX and static/animated
-GLB baselines separately on the controlled graphics machine:
+Run the committed PBR/CSM, terrain/vegetation, water/PostFX, static/animated
+GLB and instanced GLB/CSM baselines separately on the controlled graphics machine:
 
 ```powershell
 .\eng\run-visual-regression.ps1
 ```
 
-The script captures all three deterministic scenes, compares them through the
+The script captures all four deterministic scenes, compares them through the
 distributed CLI contract and writes diffs under `artifacts/visual-diffs/suite`.
 The `pbr-material-csm` capture also runs a shadow-presence probe. It checks
 that floor inside a sphere's cast shadow is measurably darker than nearby lit
 floor (`SHADOW PROBE PASS|FAIL`; ratio at most 0.88, at least 12 luma levels).
 The capture exits with code 3 when shadows are missing, even if an unshadowed
-baseline was accepted. The script never updates baselines. Review a capture and use the explicit
+baseline was accepted. The `gltf-instanced-csm` capture runs the same probe on
+an instanced caster plus an instanced/per-placement pixel parity check and a
+steady-state zero-allocation check, and exits with code 4 if any fails (see
+[performance.md](performance.md#initial-visual-coverage)). The script never updates baselines. Review a capture and use the explicit
 `nova3d visual update-baseline ... --accept` workflow when a change is intended.
 
 Run the release performance gate with:

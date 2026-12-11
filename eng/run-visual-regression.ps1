@@ -26,7 +26,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Nova3D CLI build failed.' }
 $scenes = @(
     @{ Argument = 'City'; Name = 'city-benchmark' },
     @{ Argument = 'Pbr'; Name = 'pbr-material-csm' },
-    @{ Argument = 'Gltf'; Name = 'gltf-static-animated' }
+    @{ Argument = 'Gltf'; Name = 'gltf-static-animated' },
+    @{ Argument = 'GltfInstanced'; Name = 'gltf-instanced-csm' }
 )
 
 foreach ($scene in $scenes) {
@@ -34,6 +35,9 @@ foreach ($scene in $scenes) {
     # The Pbr capture also runs the shadow-presence probe (SHADOW PROBE line):
     # floor inside a cast shadow must be clearly darker than nearby lit floor.
     # It exits nonzero when shadows are missing, even if a baseline matches.
+    # GltfInstanced runs the same probe on an instanced caster, a parity check
+    # against the per-placement GltfModelRenderer path (INSTANCING PARITY) and a
+    # zero steady-state allocation check (ALLOCATION PROBE).
     & dotnet run --project $benchmark -c Release --no-build -- `
         --capture $captureDirectory --scene $scene.Argument
     if ($LASTEXITCODE -ne 0) {
