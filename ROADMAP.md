@@ -45,7 +45,7 @@ v0.3.0                            PUBLICADA (pacotes locais + GitHub Release)
 v0.4.0 (correções de UI do Gum)   PUBLICADA (pacotes locais + GitHub Release)
 G9.1d apresentação em jogos novos PENDENTE
 Publicação no nuget.org           ADIADA desde a v0.3
-Jogo-âncora (Tracer Coast)        BRIEF EM RASCUNHO
+Jogo-âncora (Tracer Coast)        BRIEF APROVADO; vertical slice em desenvolvimento
 ```
 
 Limites atuais que um jogo médio provavelmente vai cobrar (lista completa em
@@ -90,14 +90,15 @@ com brief escrito.
    tag e GitHub Release (tag em 36c4e3d, ver desvio no checklist)  CONCLUÍDO
    smoke em máquina limpa de um jogo --ui publicado                PENDENTE
 
-8.2 — Brief do jogo-âncora                            EM ANDAMENTO
+8.2 — Brief do jogo-âncora                            CONCLUÍDO (aprovado em 2026-12-10)
    repositório externo via dotnet new nova3d --physics --ui --scene  CONCLUÍDO (TracerCoast, template 0.4.0)
-   nome, gênero, loop principal e fantasia do jogador              RASCUNHO
-   escopo do vertical slice (10 minutos jogáveis)                  RASCUNHO
-   direção visual e fontes de assets (modelos, áudio, fontes)      RASCUNHO
-   hardware-alvo e orçamento: resolução, FPS, memória              A CONFIRMAR
-   necessidades esperadas da Nova3D (TracerCoast/NOVA3D_NEEDS.md)  RASCUNHO
-   GAME_DESIGN.md preenchido e aprovado pelo product owner         PENDENTE
+   nome, gênero, loop principal e fantasia do jogador              CONCLUÍDO
+   escopo do vertical slice (10 minutos jogáveis)                  CONCLUÍDO
+   direção visual e fontes de assets (modelos, áudio, fontes)      CONCLUÍDO
+   hardware-alvo e orçamento: 1080p 60 FPS, classe GTX 1050 Ti, < 2 GB  CONCLUÍDO
+   necessidades esperadas da Nova3D (TracerCoast/NOVA3D_NEEDS.md)  CONCLUÍDO
+   GAME_DESIGN.md preenchido e aprovado pelo product owner         CONCLUÍDO
+   plano de desenvolvimento: TracerCoast/DEVELOPMENT_PLAN.md (M1–M6)
 
 8.3 — G9.1d: apresentação em jogos novos              PENDENTE
    jogo 1: menus, settings e HUD do jogo-âncora
