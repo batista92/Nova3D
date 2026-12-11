@@ -10,15 +10,23 @@ public sealed class CascadedShadowMap : IDisposable
 
     private readonly GraphicsDevice _device;
     private readonly RenderTarget2D[] _maps = new RenderTarget2D[CascadeCount];
-    private readonly Matrix[] _lightViewProjections = new Matrix[CascadeCount];
-    private readonly float[] _splits = new float[CascadeCount];
-    private readonly float[] _blendStarts = new float[CascadeCount];
+    private readonly CascadeFrustumFitter _fitter = new();
+    private readonly Matrix[] _lightViewProjections;
+    private readonly float[] _splits;
+    private readonly float[] _blendStarts;
+    // Cached names: interpolating them in Apply allocated eight strings per call.
+    private static readonly string[] LightViewProjectionNames =
+        { "LightViewProjection0", "LightViewProjection1", "LightViewProjection2", "LightViewProjection3" };
+    private static readonly string[] ShadowMapNames = { "ShadowMap0", "ShadowMap1", "ShadowMap2", "ShadowMap3" };
 
     public CascadedShadowMap(GraphicsDevice device, int resolution = 4096)
     {
         _device = device ?? throw new ArgumentNullException(nameof(device));
         if (resolution <= 0) throw new ArgumentOutOfRangeException(nameof(resolution));
         Resolution = resolution;
+        _lightViewProjections = _fitter.LightViewProjections;
+        _splits = _fitter.Splits;
+        _blendStarts = _fitter.BlendStarts;
         for (var i = 0; i < CascadeCount; i++)
             _maps[i] = new RenderTarget2D(device, resolution, resolution, false, SurfaceFormat.Single,
                 DepthFormat.Depth24, 0, RenderTargetUsage.DiscardContents);
@@ -43,74 +51,19 @@ public sealed class CascadedShadowMap : IDisposable
 
     public Matrix GetLightViewProjection(int cascade) => _lightViewProjections[ValidateCascade(cascade)];
 
+    /// <summary>
+    /// Fits the four cascades to <paramref name="camera"/>. Allocation-free in
+    /// steady state: the camera frustum, corner and split arrays are owned by
+    /// this instance. <see cref="Apply"/> is allocation-free as well.
+    /// </summary>
     public void Update(Camera3D camera, NovaDirectionalLight light)
     {
         ArgumentNullException.ThrowIfNull(camera);
         ArgumentNullException.ThrowIfNull(light);
-        var near = camera.NearPlane;
-        var far = camera.FarPlane;
-        for (var i = 1; i <= CascadeCount; i++)
-        {
-            var ratio = i / (float)CascadeCount;
-            _splits[i - 1] = MathHelper.Lerp(near + (far - near) * ratio,
-                near * MathF.Pow(far / near, ratio), SplitLambda);
-        }
-
-        var cameraCorners = camera.Frustum.GetCorners();
-        DebugMaxXY = 0f;
-        DebugMinZ = float.MaxValue;
-        DebugMaxZ = float.MinValue;
-        var previous = near;
-        for (var cascade = 0; cascade < CascadeCount; cascade++)
-        {
-            var split = _splits[cascade];
-            _blendStarts[cascade] = MathHelper.Lerp(previous, split, BlendStart);
-            var nearAmount = (previous - near) / (far - near);
-            var farAmount = (split - near) / (far - near);
-            var corners = new Vector3[8];
-            for (var corner = 0; corner < 4; corner++)
-            {
-                corners[corner] = Vector3.Lerp(cameraCorners[corner], cameraCorners[corner + 4], nearAmount);
-                corners[corner + 4] = Vector3.Lerp(cameraCorners[corner], cameraCorners[corner + 4], farAmount);
-            }
-
-            var center = Vector3.Zero;
-            foreach (var corner in corners) center += corner;
-            center /= 8f;
-            var lightRight = Vector3.Normalize(Vector3.Cross(Vector3.Up, light.Direction));
-            var lightUp = Vector3.Normalize(Vector3.Cross(light.Direction, lightRight));
-            var lightView = Matrix.CreateLookAt(center - light.Direction * 5000f, center, lightUp);
-            var min = new Vector3(float.MaxValue);
-            var max = new Vector3(float.MinValue);
-            foreach (var corner in corners)
-            {
-                var lightSpace = Vector3.Transform(corner, lightView);
-                min = Vector3.Min(min, lightSpace);
-                max = Vector3.Max(max, lightSpace);
-            }
-
-            var extent = MathF.Ceiling(MathF.Max(max.X - min.X, max.Y - min.Y) * 8f) / 16f;
-            var texel = extent * 2f / Resolution;
-            var centerX = MathF.Round(((min.X + max.X) * 0.5f) / texel) * texel;
-            var centerY = MathF.Round(((min.Y + max.Y) * 0.5f) / texel) * texel;
-            var nearPlane = MathF.Max(1f, -max.Z - DepthPadding);
-            var farPlane = -min.Z + DepthPadding;
-            var lightProjection = Matrix.CreateOrthographicOffCenter(
-                centerX - extent, centerX + extent, centerY - extent, centerY + extent,
-                nearPlane, farPlane);
-            _lightViewProjections[cascade] = lightView * lightProjection;
-
-            foreach (var corner in corners)
-            {
-                var clip = Vector4.Transform(new Vector4(corner, 1f), _lightViewProjections[cascade]);
-                var inverseW = 1f / clip.W;
-                DebugMaxXY = MathF.Max(DebugMaxXY,
-                    MathF.Max(MathF.Abs(clip.X * inverseW), MathF.Abs(clip.Y * inverseW)));
-                DebugMinZ = MathF.Min(DebugMinZ, clip.Z * inverseW);
-                DebugMaxZ = MathF.Max(DebugMaxZ, clip.Z * inverseW);
-            }
-            previous = split;
-        }
+        _fitter.Fit(camera, light.Direction, Resolution, SplitLambda, BlendStart, DepthPadding);
+        DebugMaxXY = _fitter.DebugMaxXY;
+        DebugMinZ = _fitter.DebugMinZ;
+        DebugMaxZ = _fitter.DebugMaxZ;
     }
 
     public void BeginCascade(int cascade)
@@ -129,8 +82,8 @@ public sealed class CascadedShadowMap : IDisposable
         ArgumentNullException.ThrowIfNull(effect);
         for (var i = 0; i < CascadeCount; i++)
         {
-            effect.Parameters[$"LightViewProjection{i}"]?.SetValue(_lightViewProjections[i]);
-            effect.Parameters[$"ShadowMap{i}"]?.SetValue(_maps[i]);
+            effect.Parameters[LightViewProjectionNames[i]]?.SetValue(_lightViewProjections[i]);
+            effect.Parameters[ShadowMapNames[i]]?.SetValue(_maps[i]);
         }
         effect.Parameters["ShadowMapTexelSize"]?.SetValue(new Vector2(1f / Resolution));
         effect.Parameters["ShadowFadeRange"]?.SetValue(new Vector2(FadeStart, FadeEnd));
