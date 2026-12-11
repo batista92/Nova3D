@@ -84,13 +84,14 @@ does not launch a graphical window, judge visual output or replace manual input,
 audio and clean-machine publish testing.
 
 Run the committed PBR/CSM, terrain/vegetation, water/PostFX, static/animated
-GLB and instanced GLB/CSM baselines separately on the controlled graphics machine:
+GLB, instanced GLB/CSM and particles/overlay baselines separately on the
+controlled graphics machine:
 
 ```powershell
 .\eng\run-visual-regression.ps1
 ```
 
-The script captures all four deterministic scenes, compares them through the
+The script captures all five deterministic scenes, compares them through the
 distributed CLI contract and writes diffs under `artifacts/visual-diffs/suite`.
 The `pbr-material-csm` capture also runs a shadow-presence probe. It checks
 that floor inside a sphere's cast shadow is measurably darker than nearby lit
@@ -99,7 +100,10 @@ The capture exits with code 3 when shadows are missing, even if an unshadowed
 baseline was accepted. The `gltf-instanced-csm` capture runs the same probe on
 an instanced caster plus an instanced/per-placement pixel parity check and a
 steady-state zero-allocation check, and exits with code 4 if any fails (see
-[performance.md](performance.md#initial-visual-coverage)). The script never updates baselines. Review a capture and use the explicit
+[performance.md](performance.md#initial-visual-coverage)). The
+`particles-effects` capture exits with code 4 when particles show through a
+wall, are missing, the overlay exceeds its cap or steady-state simulation
+allocates. The script never updates baselines. Review a capture and use the explicit
 `nova3d visual update-baseline ... --accept` workflow when a change is intended.
 
 Run the release performance gate with:

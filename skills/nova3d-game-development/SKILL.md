@@ -24,6 +24,7 @@ Classify the requested work before loading more context:
 | audio mixing and playback lifecycle | `Docs/audio.md` |
 | settings, bindings and save slots | `Docs/persistence.md` |
 | rendering/frame passes | `Docs/rendering.md` |
+| particles, blended effects, screen flash/tint | `Docs/particles.md` |
 | shaders/materials | `Docs/shaders.md`, `Docs/materials.md` |
 | terrain/streaming/vegetation | `Docs/terrain.md` |
 | scene documents/authoring | `Docs/scenes.md` |

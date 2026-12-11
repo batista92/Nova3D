@@ -88,7 +88,10 @@ general engine conventions or speculative abstractions.
 - Treat 16 pixel samplers as a hard portability limit.
 - `LargeTerrain.fx` currently uses 12 samplers; four remain.
 - `PBR.fx` currently uses 11 samplers; five remain.
+- `Particles.fx` uses one sampler and no shadow maps; particles are unlit.
 - Do not add samplers without documenting the new budget.
+- DesktopGL (MojoShader) flattens branches: the unused side of a conditional
+  must not produce NaN/Inf, and GLSL constants keep only six decimals.
 - Shader parameter names are API; update C# bindings in the same change.
 - Preserve DesktopGL and DirectX shader macros and profiles.
 - Perform lighting in linear space and gamma conversion once.
@@ -108,6 +111,11 @@ general engine conventions or speculative abstractions.
 - CSM has exactly four cascades in v0.2.
 - Diagnose shadows with cascade/debug output before tuning distances or bias.
 - Do not mask a coordinate, normal or matrix bug by increasing shadow coverage.
+- Draw blended geometry and particles after opaque and water, before post:
+  `TransparentPass` / `ParticleRenderer` (depth read, no depth write,
+  premultiplied output). Full-screen tints and flashes use `ScreenOverlay` after
+  post and before UI; the game sets `MaxIntensity` from its reduced-flashing
+  setting. Effect gameplay (what spawns when) stays in the game.
 
 ## Instancing, culling and LOD
 
@@ -135,7 +143,8 @@ general engine conventions or speculative abstractions.
   48 joints per rendered primitive and zero added samplers. A larger skin must
   use per-primitive local palette remapping or fail explicitly; do not silently
   truncate influences or joints.
-- glTF alpha `BLEND` is currently rendered opaque.
+- glTF alpha `BLEND` is currently rendered opaque (`TransparentPass` is for
+  game-drawn geometry only).
 - Preserve external images when a GLB references them; not every GLB is fully embedded.
 
 ## Performance

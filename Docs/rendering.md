@@ -23,14 +23,30 @@ matrix conventions.
 4. Begin HDR scene
 5. Draw sky and opaque world
 6. Draw terrain, vegetation and models
-7. Draw water/transparency
-8. Draw debug geometry
-9. Resolve HDR, bloom and FXAA
+7. Draw water
+8. Transparent/effects pass: particles and game blended geometry
+   (TransparentPass, ParticleRenderer; depth read, no depth write)
+9. Draw debug geometry
+10. Resolve HDR, bloom and FXAA
+11. Full-screen overlay: tint or flash (ScreenOverlay)
+12. UI
 ```
 
 Restore `BlendState`, `DepthStencilState` and `RasterizerState` explicitly when
 changing passes. Do not assume a previous renderer left the device in a useful
 state.
+
+## Transparent/effects pass and overlay
+
+Blended geometry goes after every opaque pass and water so it can test against
+their depth. `TransparentPass.Begin(context, mode)` sets additive or
+premultiplied-alpha blending, `DepthRead` and no culling, and `End` restores the
+previous states; the game sorts its own alpha geometry. `ParticleRenderer`
+applies the same states itself, one instanced draw per material batch, and
+sorts premultiplied batches back to front. `ScreenOverlay.Draw` covers the
+whole back buffer after post-processing and before UI, with an intensity cap
+(`MaxIntensity`) for reduced flashing. There are no soft particles: the scene
+depth buffer is not readable. See [particles.md](particles.md).
 
 ## Meshes
 

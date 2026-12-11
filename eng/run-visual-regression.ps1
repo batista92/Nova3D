@@ -27,7 +27,8 @@ $scenes = @(
     @{ Argument = 'City'; Name = 'city-benchmark' },
     @{ Argument = 'Pbr'; Name = 'pbr-material-csm' },
     @{ Argument = 'Gltf'; Name = 'gltf-static-animated' },
-    @{ Argument = 'GltfInstanced'; Name = 'gltf-instanced-csm' }
+    @{ Argument = 'GltfInstanced'; Name = 'gltf-instanced-csm' },
+    @{ Argument = 'Particles'; Name = 'particles-effects' }
 )
 
 foreach ($scene in $scenes) {
@@ -38,6 +39,10 @@ foreach ($scene in $scenes) {
     # GltfInstanced runs the same probe on an instanced caster, a parity check
     # against the per-placement GltfModelRenderer path (INSTANCING PARITY) and a
     # zero steady-state allocation check (ALLOCATION PROBE).
+    # Particles re-renders the same state to prove particles test scene depth
+    # (PARTICLE DEPTH PROBE), are drawn (PARTICLE PRESENCE), that the overlay is
+    # clamped to its reduced-flashing cap (OVERLAY CAP PROBE), and that
+    # simulation and drawing allocate nothing (ALLOCATION PROBE).
     & dotnet run --project $benchmark -c Release --no-build -- `
         --capture $captureDirectory --scene $scene.Argument
     if ($LASTEXITCODE -ne 0) {

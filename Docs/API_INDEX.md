@@ -49,6 +49,28 @@ rendered frame. Materials do not own effects/textures. Treat 16 pixel samplers
 as the portability limit; `PBR.fx` currently uses 11. LOD thresholds are
 ascending and below cull distance. GPU resources stay on the graphics thread.
 
+### Transparent effects and particles
+
+Read [particles.md](particles.md). Namespaces `Nova3D.Rendering.Transparency`
+and `Nova3D.Rendering.Particles`.
+
+| Type | Purpose | Ownership / lifetime |
+|---|---|---|
+| `TransparentBlendMode` | `Additive` or `PremultipliedAlpha`. | Enum. |
+| `TransparentPass` | Begin/End blend, depth-read and no-cull states for game-drawn blended geometry; restores previous states. | Owner of its additive `BlendState`. |
+| `ScreenOverlay` | Full-screen tint or flash after post-processing, before UI, with an accessibility cap (`MaxIntensity`, `LimitIntensity`). | Owner of its `BasicEffect`; dispose on graphics thread. |
+| `ParticleEffectDescription` | Data description: spawn shape, spread, speed, gravity, drag, rotation, size curve, colour gradient, billboard/streak, atlas frames. Copied by the emitter. | Plain data; no disposal. |
+| `ParticleRange`, `ParticleCurve`, `ParticleGradient` | Per-particle random range, size curve and colour gradient (up to 8 keys). | Values/immutable; no disposal. |
+| `ParticleEffectJson` | Loads `nova3d.particle-effect` v1 JSON into a description; strict validation. | Static. |
+| `ParticleEmitter` | Fixed-capacity pool with deterministic seed: `Burst`, continuous `Emit(ref ParticleStream, ...)`, `Update`; spawns into a full pool are dropped and counted. | Managed only; no disposal. |
+| `ParticleStream` | Per-source continuous-emission state (last position, fractional carry). | Value type held by the game per trail/source. |
+| `ParticleMaterial` | Blend mode, optional texture and atlas grid for one batch. | Borrows the texture. |
+| `ParticleRenderer` | One instanced draw per material batch, billboards and streaks, back-to-front sort for premultiplied batches (`Particles.fx`). | Owner of its buffers, blend state and `DefaultTexture`; borrows effect, textures and emitters. |
+
+Limits: CPU simulation, world space only, no soft particles (no readable scene
+depth), no lighting or shadows on particles, HiDef profile required. glTF
+`BLEND` materials still render opaque.
+
 ### Terrain, vegetation, spatial data and streaming
 
 Read [terrain.md](terrain.md).
@@ -329,6 +351,9 @@ are CPU timings, not GPU timings.
 | Load a static model | `GltfImporter`, `GltfModel`, `GltfModelRenderer` |
 | Repeat many objects | `InstancedMeshBatch` or `LodInstancedMeshBatch` |
 | Repeat a static GLB with PBR and CSM | `InstancedGltfModelBatch` or, from a scene, `SceneModelBatchSet` |
+| Explosions, trails, sparks, rain | `ParticleEmitter`, `ParticleRenderer`, `ParticleEffectJson` |
+| Additive or alpha game geometry | `TransparentPass` |
+| Screen flash or damage tint | `ScreenOverlay` with `MaxIntensity` |
 | Render/edit terrain | `ChunkedTerrain`, one shared `IHeightProvider` |
 | Hot reload a runtime asset | `FileAssetManager`, `AssetHandle<T>` |
 | Simulate a rolling object | `BepuPhysicsWorld`, `BepuBody` |

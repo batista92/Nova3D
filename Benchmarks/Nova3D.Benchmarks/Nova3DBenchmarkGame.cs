@@ -12,6 +12,7 @@ using Nova3D.Benchmarks.Validation.Pbr;
 using Nova3D.Benchmarks.Validation.VisualCoverage;
 using Nova3D.Benchmarks.Validation.Performance;
 using Nova3D.Benchmarks.Validation.Instancing;
+using Nova3D.Benchmarks.Validation.Particles;
 using System.Diagnostics;
 
 namespace Nova3D.Benchmarks;
@@ -21,7 +22,8 @@ public enum VisualBenchmarkScene
     City,
     Pbr,
     Gltf,
-    GltfInstanced
+    GltfInstanced,
+    Particles
 }
 
 public sealed class Nova3DBenchmarkGame : Game
@@ -36,6 +38,9 @@ public sealed class Nova3DBenchmarkGame : Game
     private InstancedGltfVisualScene? _instancedScene;
     private GltfInstancingBenchmark? _instancingBenchmark;
     private readonly string? _instancingReportPath;
+    private ParticleVisualScene? _particleScene;
+    private ParticleBenchmark? _particleBenchmark;
+    private readonly string? _particleReportPath;
     private ResourceLibrary? _resources;
     private ShaderLibrary? _shaders;
     private GumUiSpike? _ui;
@@ -54,12 +59,14 @@ public sealed class Nova3DBenchmarkGame : Game
         string? captureDirectory = null,
         VisualBenchmarkScene captureScene = VisualBenchmarkScene.City,
         string? performanceReportPath = null,
-        string? instancingReportPath = null)
+        string? instancingReportPath = null,
+        string? particleReportPath = null)
     {
         _captureDirectory = captureDirectory;
         _captureScene = captureScene;
         _performanceReportPath = performanceReportPath;
         _instancingReportPath = instancingReportPath;
+        _particleReportPath = particleReportPath;
         _capturePlan = captureDirectory is null
             ? null
             : new VisualCapturePlan(
@@ -69,6 +76,7 @@ public sealed class Nova3DBenchmarkGame : Game
                     VisualBenchmarkScene.Pbr => "pbr-material-csm",
                     VisualBenchmarkScene.Gltf => "gltf-static-animated",
                     VisualBenchmarkScene.GltfInstanced => "gltf-instanced-csm",
+                    VisualBenchmarkScene.Particles => "particles-effects",
                     _ => throw new ArgumentOutOfRangeException(nameof(captureScene))
                 },
                 1280,
@@ -77,7 +85,7 @@ public sealed class Nova3DBenchmarkGame : Game
                 fixedTimeStep: TimeSpan.FromTicks(TimeSpan.TicksPerSecond / 60),
                 warmupFrames: captureScene == VisualBenchmarkScene.City ? 120 : 60);
         bool automatedBenchmark = _capturePlan is not null || performanceReportPath is not null ||
-            instancingReportPath is not null;
+            instancingReportPath is not null || particleReportPath is not null;
         _logger = new FileLogger(Path.Combine(AppContext.BaseDirectory, "Logs", "nova3d-benchmarks.log"));
         _fileAssets = new FileAssetManager(_logger);
         _configuration = ConfigurationLoader.LoadOrDefault(
@@ -122,7 +130,7 @@ public sealed class Nova3DBenchmarkGame : Game
             return;
         }
 
-        if (_instancingReportPath is not null)
+        if (_instancingReportPath is not null || _particleReportPath is not null)
             return;
 
         if (_performanceReportPath is not null)
@@ -161,6 +169,14 @@ public sealed class Nova3DBenchmarkGame : Game
         _shaders.Load("instanced-shadow", "Shaders/InstancedShadow");
         _shaders.Load("post-process", "Shaders/PostProcess");
         _shaders.Load("pbr", "Shaders/PBR");
+        _shaders.Load("particles", "Shaders/Particles");
+        if (_particleReportPath is not null)
+        {
+            _particleBenchmark = new ParticleBenchmark(GraphicsDevice, _shaders.Get("pbr"), _shaders.Get("particles"),
+                _particleReportPath);
+            _logger.Log(LogLevel.Information, "Game", "Particle benchmark loaded.");
+            return;
+        }
         if (_instancingReportPath is not null)
         {
             _instancingBenchmark = new GltfInstancingBenchmark(
@@ -209,6 +225,14 @@ public sealed class Nova3DBenchmarkGame : Game
                     _shaders.Get("shadow-depth"),
                     _shaders.Get("instanced-shadow"));
                 break;
+            case VisualBenchmarkScene.Particles:
+                _particleScene = new ParticleVisualScene(
+                    GraphicsDevice,
+                    _shaders.Get("pbr"),
+                    _shaders.Get("shadow-depth"),
+                    _shaders.Get("post-process"),
+                    _shaders.Get("particles"));
+                break;
             default:
                 throw new ArgumentOutOfRangeException();
         }
@@ -219,7 +243,7 @@ public sealed class Nova3DBenchmarkGame : Game
     {
         // File-backed resources are polled and swapped on the graphics thread.
         _fileAssets.Update();
-        if (_instancingBenchmark is not null)
+        if (_instancingBenchmark is not null || _particleBenchmark is not null)
         {
             base.Update(gameTime);
             return;
@@ -231,6 +255,7 @@ public sealed class Nova3DBenchmarkGame : Game
             _pbrScene?.Update(gameTime, Window, acceptInput: false);
             _gltfScene?.Update(gameTime);
             _instancedScene?.Update();
+            _particleScene?.Update();
             base.Update(gameTime);
             return;
         }
@@ -268,6 +293,20 @@ public sealed class Nova3DBenchmarkGame : Game
         _pbrScene?.Draw(GraphicsDevice.Viewport.AspectRatio);
         _gltfScene?.Draw();
         _instancedScene?.Draw();
+        _particleScene?.Draw();
+        if (_particleBenchmark is not null)
+        {
+            _particleBenchmark.Draw();
+            if (_particleBenchmark.Completed)
+            {
+                Console.WriteLine(_particleBenchmark.Summary);
+                _logger.Log(_particleBenchmark.Passed ? LogLevel.Information : LogLevel.Error, "Performance",
+                    _particleBenchmark.Summary);
+                if (!_particleBenchmark.Passed)
+                    ExitCode = 6;
+                Exit();
+            }
+        }
         if (_instancingBenchmark is not null)
         {
             _instancingBenchmark.Draw();
@@ -294,6 +333,8 @@ public sealed class Nova3DBenchmarkGame : Game
                 AssertShadowPresence(captureResult);
             if (_instancedScene is not null)
                 AssertInstancedScene(captureResult);
+            if (_particleScene is not null)
+                AssertParticleScene(captureResult);
             Exit();
         }
         if (_performance is not null && _scene is not null)
@@ -383,6 +424,73 @@ public sealed class Nova3DBenchmarkGame : Game
             ExitCode = 4;
     }
 
+    /// <summary>
+    /// The particle capture asserts three things beyond its baseline, each by
+    /// re-rendering the same simulation state without one part: the occluded burst
+    /// behind the wall leaves every pixel unchanged (particles test scene depth),
+    /// particles visibly change the frame, and the damage tint matches its
+    /// reduced-flashing cap (0.2, not the requested 0.6). It also requires zero
+    /// managed allocation in simulation, the transparent pass, particle draws and
+    /// the overlay after warm-up.
+    /// </summary>
+    private void AssertParticleScene(VisualCaptureResult captureResult)
+    {
+        ParticleVisualScene scene = _particleScene!;
+        int width = captureResult.Metadata.Width;
+        int height = captureResult.Metadata.Height;
+        Color[] captured = new Color[width * height];
+        GraphicsDevice.GetBackBufferData(captured);
+        bool passed = true;
+
+        Color[] Render(ParticleSceneOmit omit)
+        {
+            GraphicsDevice.Clear(new Color(18, 22, 30));
+            scene.DrawProbe(omit);
+            Color[] pixels = new Color[width * height];
+            GraphicsDevice.GetBackBufferData(pixels);
+            return pixels;
+        }
+
+        (Vector2 center, bool inFront) = scene.ProjectOccludedCenter(GraphicsDevice.Viewport);
+        bool centerOnScreen = inFront && center.X > 0 && center.Y > 0 && center.X < width && center.Y < height;
+        int depthChanged = ParticleProbes.CountChanged(captured, Render(ParticleSceneOmit.OccludedEmitter), 2);
+        // Without the wall the same burst must be clearly visible, so zero change
+        // above proves the depth test rather than an invisible emitter.
+        int unoccludedChanged = ParticleProbes.CountChanged(Render(ParticleSceneOmit.Props),
+            Render(ParticleSceneOmit.Props | ParticleSceneOmit.OccludedEmitter), 8);
+        bool depthPassed = centerOnScreen && scene.OccludedCount > 0 && depthChanged == 0 && unoccludedChanged >= 500;
+        Report(depthPassed, $"PARTICLE DEPTH PROBE {(depthPassed ? "PASS" : "FAIL")} | occluded particles {scene.OccludedCount}" +
+            $" at ({center.X:F0}, {center.Y:F0}) | pixels changed behind the wall {depthChanged}, without the wall {unoccludedChanged}");
+        passed &= depthPassed;
+
+        int particleChanged = ParticleProbes.CountChanged(captured, Render(ParticleSceneOmit.AllParticles), 8);
+        double fraction = particleChanged / (double)captured.Length;
+        bool presence = fraction >= 0.02 && scene.ParticleDraws == 3;
+        Report(presence, $"PARTICLE PRESENCE {(presence ? "PASS" : "FAIL")} | {scene.ParticleCount} particles in " +
+            $"{scene.ParticleDraws} draws | {fraction:P1} of pixels changed");
+        passed &= presence;
+
+        OverlayProbeResult overlay = ParticleProbes.EvaluateOverlay(captured, Render(ParticleSceneOmit.Overlay),
+            ParticleVisualScene.OverlayColor, ParticleVisualScene.OverlayCap);
+        bool overlayPassed = overlay.Passed && Math.Abs(scene.OverlayIntensity - ParticleVisualScene.OverlayCap) < 1e-6f;
+        Report(overlayPassed, $"OVERLAY CAP PROBE {(overlayPassed ? "PASS" : "FAIL")} | requested {ParticleVisualScene.OverlayRequest}" +
+            $", cap {ParticleVisualScene.OverlayCap}, drawn {scene.OverlayIntensity} | {overlay.Message}");
+        passed &= overlayPassed;
+
+        bool allocationFree = scene.AllocationSamples > 0 && scene.MaxAllocation == 0;
+        Report(allocationFree, $"ALLOCATION PROBE {(allocationFree ? "PASS" : "FAIL")} | frames {scene.AllocationSamples}" +
+            $" | simulation + transparent pass + particles + overlay max {scene.MaxAllocation} B");
+        passed &= allocationFree;
+        if (!passed)
+            ExitCode = 4;
+
+        void Report(bool ok, string message)
+        {
+            Console.WriteLine(message);
+            _logger.Log(ok ? LogLevel.Information : LogLevel.Error, "Capture", message);
+        }
+    }
+
     /// <summary>Process exit code: nonzero when a capture assertion failed.</summary>
     public int ExitCode { get; private set; }
 
@@ -402,6 +510,10 @@ public sealed class Nova3DBenchmarkGame : Game
         _instancedScene = null;
         _instancingBenchmark?.Dispose();
         _instancingBenchmark = null;
+        _particleScene?.Dispose();
+        _particleScene = null;
+        _particleBenchmark?.Dispose();
+        _particleBenchmark = null;
         _shaders?.Clear();
         _shaders = null;
         _resources?.Clear();

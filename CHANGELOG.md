@@ -29,6 +29,35 @@ All notable changes to Nova3D are recorded in this file.
   and zero steady-state allocation (exit code 4 on failure).
 - `--instancing-benchmark OUTPUT.json` mode in the benchmark host, and the
   headless `RenderingContractTests` regression in `eng/validate.ps1` and CI.
+- Transparent/effects pass (`Nova3D.Rendering.Transparency`): `TransparentPass`
+  sets additive or premultiplied-alpha blending with depth read and no depth
+  write for game-drawn blended geometry, after opaque and water and before
+  post-processing ([particles.md](Docs/particles.md),
+  [rendering.md](Docs/rendering.md#expected-pass-order)).
+- Particle system (`Nova3D.Rendering.Particles`): fixed-capacity
+  `ParticleEmitter` pools with deterministic seeds, one-shot `Burst` and
+  continuous `Emit` along a moving source (`ParticleStream`), gravity, drag,
+  rotation, size and colour over life, camera-facing billboards and
+  velocity-stretched streaks, optional texture atlas; `ParticleRenderer` draws
+  one instanced call per material and sorts premultiplied batches back to front.
+  Descriptions are built in code or loaded from `nova3d.particle-effect` JSON
+  (`ParticleEffectJson`). A full pool rejects spawns deterministically
+  (`DroppedCount`); steady-state simulation and drawing allocate nothing. At
+  50,000 live particles (1280x720, GTX 1660 SUPER) simulation costs 0.57 ms,
+  draw submission 1.78 ms and the GPU-inclusive draw +2.43 ms (p50). No soft
+  particles: the scene depth buffer is not readable.
+- `Particles.fx` shader (technique `Particles`, one sampler) in the package and
+  template `Shaders/`, built by the template `Content.mgcb`.
+- `ScreenOverlay`: full-screen tint or flash after post-processing and before
+  UI, additive or premultiplied, with an intensity cap (`MaxIntensity`) a game
+  sets from its reduced-flashing setting.
+- `particles-effects` visual baseline (bursts, atlas smoke, trail, streaks and
+  rain over a lit, shadowed floor with a capped tint). Its capture asserts depth
+  occlusion behind a wall, particle presence, the overlay cap and zero
+  steady-state allocation (exit code 4). Particle contracts (determinism, pool
+  exhaustion, continuous emission, integration, sorting, JSON, 0 B over 2,000
+  frames) run in `RenderingContractTests`; `--particle-benchmark OUTPUT.json`
+  measures 5k/20k/50k particles.
 
 ### Fixed
 

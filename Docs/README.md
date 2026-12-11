@@ -20,6 +20,7 @@ matches the work being done instead of reading the repository chronologically.
 | Task | Read first |
 |---|---|
 | Rendering, meshes, frame passes | [rendering.md](rendering.md) |
+| Particles, blended effects, screen flash/tint | [particles.md](particles.md) |
 | Materials and color space | [materials.md](materials.md) |
 | Shader edits and sampler limits | [shaders.md](shaders.md) |
 | Terrain, editing and streaming | [terrain.md](terrain.md) |

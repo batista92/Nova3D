@@ -50,3 +50,8 @@
 /importer:EffectImporter
 /processor:EffectProcessor
 /build:../Shaders/PostProcess.fx;Shaders/PostProcess
+
+#begin ../Shaders/Particles.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/build:../Shaders/Particles.fx;Shaders/Particles

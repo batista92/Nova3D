@@ -63,8 +63,10 @@ Update
 
 Draw
   shadows
-  world/transparent passes
+  opaque world and water
+  transparent/effects pass (particles, blended geometry)
   HDR and post-processing resolve
+  full-screen overlay (tint/flash)
   Gum UI
 
 Unload
@@ -92,6 +94,7 @@ v0.4).
 | `SceneLoadPlan` | immutable CPU data; owns no runtime resource |
 | `SceneInstance` | owns created component values; dispose on its instantiator thread |
 | `AudioSystem` | owns its SFX pools/instances and exclusive MediaPlayer session; borrows Content audio assets |
+| `ParticleRenderer` | owns its buffers, blend state and `DefaultTexture`; borrows the effect, material textures and emitters |
 
 Rendering owns meshes/materials. Physics owns shapes/poses. Gameplay owns what
 collisions, checkpoints, victory, defeat and UI actions mean.
@@ -132,7 +135,8 @@ levels and shows Gum state plus BEPU body/static counts.
   and `WEIGHTS_0`.
 - Skin data and LINEAR/STEP TRS clips can be imported, evaluated and rendered
   through PBR/shadows. No morph, sparse, CUBICSPLINE, Draco or Meshopt support.
-- glTF alpha `BLEND` is currently rendered opaque.
+- glTF alpha `BLEND` is currently rendered opaque. Game-drawn blended geometry
+  uses `TransparentPass`; particles use `ParticleRenderer` (no soft particles).
 - Physics uses a fixed timestep; render delta is never passed to BEPU directly.
 - UI uses direct Gum controls; do not create `NovaButton` or equivalent wrappers.
 
@@ -250,6 +254,7 @@ See `Docs/validation.md` for focused options and validation boundaries.
 | project lifecycle, audio, publish | `Docs/game-project-guide.md` |
 | architecture or public API | `Docs/architecture.md`, `Docs/AI_GUIDE.md` |
 | rendering and frame passes | `Docs/rendering.md` |
+| particles, blended effects, screen flash/tint | `Docs/particles.md` |
 | shaders or sampler changes | `Docs/shaders.md`, `Docs/materials.md` |
 | terrain or streaming | `Docs/terrain.md` |
 | scene documents and authoring | `Docs/scenes.md` |

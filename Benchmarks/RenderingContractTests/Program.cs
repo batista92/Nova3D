@@ -3,9 +3,9 @@ using Nova3D.Rendering;
 using Nova3D.Rendering.Instancing;
 using Nova3D.Rendering.Shadows;
 
-// Headless regressions for the CPU halves of CSM fitting (F12) and static
-// glTF instancing culling (F14). GPU behaviour is covered by the
-// gltf-instanced-csm visual capture.
+// Headless regressions for the CPU halves of CSM fitting (F12), static glTF
+// instancing culling (F14) and particles (F1, F20). GPU behaviour is covered by
+// the gltf-instanced-csm and particles-effects visual captures.
 
 var checks = 0;
 
@@ -116,8 +116,13 @@ ExpectThrows<ArgumentOutOfRangeException>(() => new StaticInstanceChunks(spheres
 ExpectThrows<ArgumentException>(() => chunks.Cull(frusta[0], new int[10]), "short output");
 checks++;
 
+// F1/F20: particle emission, simulation, gather/sort and the overlay intensity cap.
+var particleSummary = ParticleContracts.Run();
+checks++;
+
 Console.WriteLine($"RENDERING CONTRACT PASS | checks {checks} | CSM fit 0 B/2000 frames, bit-identical to 0.4.1 | " +
-                  $"chunk cull {spheres.Length} spheres x {frusta.Count} frusta, {chunks.ChunkCount} chunks, 0 B");
+                  $"chunk cull {spheres.Length} spheres x {frusta.Count} frusta, {chunks.ChunkCount} chunks, 0 B | " +
+                  particleSummary);
 return 0;
 
 static void Require(bool condition, string message)

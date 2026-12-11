@@ -13,6 +13,7 @@ the game's finished visual identity.
 Load only the document required by the task:
 
 - rendering/frame passes: `Docs/rendering.md`;
+- particles, blended effects, screen flashes/tints: `Docs/particles.md`;
 - shaders/materials: `Docs/shaders.md` and `Docs/materials.md`;
 - terrain/streaming: `Docs/terrain.md`;
 - scene documents/authoring: `Docs/scenes.md`;

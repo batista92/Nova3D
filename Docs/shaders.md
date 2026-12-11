@@ -37,6 +37,19 @@ at creation). A game that adopts `InstancedGltfModelBatch` must refresh its
 `InvalidOperationException` naming the missing technique otherwise. The new
 techniques are appended, so existing default techniques do not change.
 
+`Particles.fx` (technique `Particles`, used by `ParticleRenderer`) declares
+**one sampler** (`ParticleTexture`) and no shadow map; particles are unlit. It
+reads a static corner quad from stream 0 (`POSITION0`) and one 44-byte instance
+per particle from stream 1: centre `TEXCOORD1`, velocity `TEXCOORD2`, shape
+`TEXCOORD3` (size, rotation in radians, streak seconds, atlas frame) and colour
+`COLOR0`. It writes premultiplied display-space colour. Required parameters:
+`ViewProjection`, `CameraRight`, `CameraUp`, `ParticleTexture`; optional:
+`CameraPosition`, `AtlasGrid`, `TexturePremultiplied`. Two DesktopGL rules
+learned while writing it apply to every vertex shader with a conditional path:
+MojoShader flattens branches and selects, so the unused side must never produce
+NaN or Inf (clamp before `rsqrt` and divisions); and it prints GLSL constants
+with six decimals, so an epsilon below `0.000001` silently becomes zero.
+
 The four terrain layers already consume eight samplers because every layer has
 an albedo-height and a normal-AO-roughness texture. Do not add a fifth terrain
 layer without redesigning the texture representation and validating every

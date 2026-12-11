@@ -120,6 +120,7 @@ Run the complete controlled-GPU suite with:
 | `pbr-material-csm` | PBR metallic/dielectric/roughness response and PBR cascade bindings |
 | `gltf-static-animated` | generated GLB import, static PBR draw, skinned animation and static/skinned shadow techniques |
 | `gltf-instanced-csm` | `SceneModelBatchSet` and `InstancedGltfModelBatch`: 25 two-node GLB placements from a scene document (non-uniform node and placement scale, double-sided roof) through `PBRInstanced` and `InstancedModelShadow` with four real CSM cascades |
+| `particles-effects` | `ParticleRenderer`, `TransparentPass` and `ScreenOverlay`: additive fire and spark-streak bursts, premultiplied atlas smoke, a moving missile trail and camera-following rain over a lit, CSM-shadowed floor, a translucent panel and a capped red tint; fixed seeds and fixed steps |
 
 Beyond its baseline, the `gltf-instanced-csm` capture exits with code 4 when any
 of three probes fails: the shadow-presence probe on ground shadowed by an
@@ -129,6 +130,15 @@ differ by more than 24/255 and mean difference at most 0.25; measured 1 pixel,
 mean 0.0001, with 50 -> 2 lit and 200 -> 8 shadow draws); and zero managed
 allocation in `CascadedShadowMap.Update`/`Apply` and batch submission over 32
 steady-state frames (`ALLOCATION PROBE`).
+
+The `particles-effects` capture also exits with code 4 when a probe fails:
+`PARTICLE DEPTH PROBE` (a burst behind a wall changes no pixel, and at least
+500 pixels when the wall is omitted, so the test cannot pass vacuously; measured
+0 and 1,586), `PARTICLE PRESENCE` (at least 2% of pixels change and three
+particle draws; measured 6.6% and 1,630 particles), `OVERLAY CAP PROBE` (a 0.6
+tint request capped at 0.2 matches the expected blend within 3/255 on 99.5% of
+pixels; measured 100%) and `ALLOCATION PROBE` (0 B over 32 frames of
+simulation and drawing).
 
 The GLB probe creates its tiny fixtures at runtime, then removes them after GPU
 resources are disposed. This avoids an external download or an asset-license
@@ -174,6 +184,41 @@ not GPU time). Render counts are deterministic; timings are two separate runs:
 Triangles are unchanged (about 18,700 per frame). The remaining instanced draws
 are one per model primitive per pass (48 models x about 1.75 primitives x 5
 passes), which a single-mesh batch cannot reduce further.
+
+## Particle benchmark
+
+The benchmark host measures particle cost at 0, 5,000, 20,000 and 50,000 live
+particles at 1280x720 over the `particles-effects` stage (lit floor, CSM, HDR
+post). The mix is 40% additive fire billboards, 20% additive spark streaks, 30%
+sorted premultiplied smoke (2x2 atlas) and 10% sorted rain streaks, in three
+particle draws per frame (fire and sparks share a material). Each level runs 90
+warm-up frames, 300 frames without synchronization (CPU simulation, CPU draw
+submission and frame interval) and 300 frames where the particle draws are
+bracketed by blocking 1-pixel back-buffer readbacks ("GPU-inclusive": CPU
+submit, GPU execution and readback latency; MonoGame has no GPU timestamps):
+
+```powershell
+dotnet run --project .\Benchmarks\Nova3D.Benchmarks\Nova3D.Benchmarks.csproj `
+  -c Release -- --particle-benchmark .\artifacts\performance\particles.json
+```
+
+It prints `PARTICLE BENCHMARK PASS|FAIL` and exits with code 6 when steady-state
+simulation or drawing allocates, or when a frame needs more than three particle
+draws. Measured on the GTX 1660 SUPER reference PC with a game client running in
+the background (p50 milliseconds; GPU-inclusive is the increase over the empty
+level):
+
+| Live particles (sorted) | Simulation CPU | Draw CPU | GPU-inclusive | Frame interval |
+|---|---:|---:|---:|---:|
+| 0 | 0.00 | 0.00 | 0.00 | 0.77 |
+| 5,002 (2,001) | 0.06 | 0.22 | +0.34 | 0.85 |
+| 20,007 (8,002) | 0.21 | 0.67 | +0.98 | 1.41 |
+| 50,005 (20,001) | 0.57 | 1.78 | +2.43 | 2.96 |
+
+A second run gave 0.52 / 1.55 / +2.39 / 2.61 ms at 50,000 and matched the
+other levels within 0.03 ms. Steady-state allocation is 0 B at every level. Cost is linear in the particle
+count; draw CPU includes building instances, the radix sort of the
+premultiplied batches and the buffer upload.
 
 ## Release performance gate
 

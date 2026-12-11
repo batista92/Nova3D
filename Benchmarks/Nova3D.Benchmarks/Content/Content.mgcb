@@ -70,3 +70,9 @@
 /processor:EffectProcessor
 /processorParam:DebugMode=Auto
 /build:../../../Nova3D/Shaders/Water.fx;Shaders/Water
+
+#begin Shaders/Particles.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/processorParam:DebugMode=Auto
+/build:../../../Nova3D/Shaders/Particles.fx;Shaders/Particles

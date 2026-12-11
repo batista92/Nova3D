@@ -3,6 +3,7 @@ using Nova3D.Benchmarks;
 string? captureDirectory = null;
 string? performanceReport = null;
 string? instancingReport = null;
+string? particleReport = null;
 VisualBenchmarkScene captureScene = VisualBenchmarkScene.City;
 for (int index = 0; index < args.Length; index++)
 {
@@ -16,7 +17,7 @@ for (int index = 0; index < args.Length; index++)
     {
         if (!Enum.TryParse(args[++index], ignoreCase: true, out captureScene))
         {
-            Console.Error.WriteLine("Unknown scene. Use City, Pbr, Gltf or GltfInstanced.");
+            Console.Error.WriteLine("Unknown scene. Use City, Pbr, Gltf, GltfInstanced or Particles.");
             return 2;
         }
         continue;
@@ -34,15 +35,22 @@ for (int index = 0; index < args.Length; index++)
         continue;
     }
 
-    Console.Error.WriteLine("Usage: Nova3D.Benchmarks [--capture OUTPUT_DIRECTORY] [--scene City|Pbr|Gltf|GltfInstanced] " +
-        "[--performance-report OUTPUT.json] [--instancing-benchmark OUTPUT.json]");
+    if (args[index] == "--particle-benchmark" && index + 1 < args.Length && particleReport is null)
+    {
+        particleReport = args[++index];
+        continue;
+    }
+
+    Console.Error.WriteLine("Usage: Nova3D.Benchmarks [--capture OUTPUT_DIRECTORY] [--scene City|Pbr|Gltf|GltfInstanced|Particles] " +
+        "[--performance-report OUTPUT.json] [--instancing-benchmark OUTPUT.json] [--particle-benchmark OUTPUT.json]");
     return 2;
 }
 
-int modes = (captureDirectory is null ? 0 : 1) + (performanceReport is null ? 0 : 1) + (instancingReport is null ? 0 : 1);
+int modes = (captureDirectory is null ? 0 : 1) + (performanceReport is null ? 0 : 1) + (instancingReport is null ? 0 : 1) +
+    (particleReport is null ? 0 : 1);
 if (modes > 1)
 {
-    Console.Error.WriteLine("--capture, --performance-report and --instancing-benchmark are mutually exclusive.");
+    Console.Error.WriteLine("--capture, --performance-report, --instancing-benchmark and --particle-benchmark are mutually exclusive.");
     return 2;
 }
 if (captureDirectory is null && captureScene != VisualBenchmarkScene.City)
@@ -51,6 +59,6 @@ if (captureDirectory is null && captureScene != VisualBenchmarkScene.City)
     return 2;
 }
 
-using var game = new Nova3DBenchmarkGame(captureDirectory, captureScene, performanceReport, instancingReport);
+using var game = new Nova3DBenchmarkGame(captureDirectory, captureScene, performanceReport, instancingReport, particleReport);
 game.Run();
 return game.ExitCode;

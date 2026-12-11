@@ -208,6 +208,7 @@ function Test-PackageArchives {
                 'contentFiles/any/any/Shaders/PBR.fx',
                 'contentFiles/any/any/Shaders/Terrain.fx',
                 'contentFiles/any/any/Shaders/Water.fx',
+                'contentFiles/any/any/Shaders/Particles.fx',
                 'contentFiles/any/any/Schemas/nova3d.scene.1.schema.json',
                 'contentFiles/any/any/Schemas/nova3d.visual-capture.1.schema.json'
             )
@@ -275,7 +276,8 @@ function Test-PackageArchives {
                 'content/Assets/Fonts/README.md',
                 'content/Assets/Scenes/starter.scene.json',
                 'content/Assets/Prefabs/marker.scene.json',
-                'content/Nova3DGame.csproj'
+                'content/Nova3DGame.csproj',
+                'content/Shaders/Particles.fx'
             )
             Libraries = @()
             Dependencies = @{}
@@ -882,7 +884,7 @@ try {
             @('run', '--project', $persistenceContractTests, '-c', 'Release') +
             (Get-RestoreArguments)) -ShowResult
 
-        Invoke-DotNetStep 'rendering CSM fit and instance culling regression' (
+        Invoke-DotNetStep 'rendering CSM fit, instance culling and particle regression' (
             @('run', '--project', $renderingContractTests, '-c', 'Release') +
             (Get-RestoreArguments)) -ShowResult
 
@@ -918,21 +920,24 @@ try {
         $pbrShader = Join-Path $repository 'Nova3D\Shaders\PBR.fx'
         $shadowShader = Join-Path $repository 'Nova3D\Shaders\ShadowDepth.fx'
         $instancedShadowShader = Join-Path $repository 'Nova3D\Shaders\InstancedShadow.fx'
+        $particleShader = Join-Path $repository 'Nova3D\Shaders\Particles.fx'
         $animatedShaderRoot = Join-Path $repository 'Benchmarks\SkinningSpike\obj\animated-render'
-        Invoke-DotNetStep 'animated and instanced renderer shaders DesktopGL' @(
+        Invoke-DotNetStep 'animated, instanced and particle renderer shaders DesktopGL' @(
             'mgcb', '/quiet', '/rebuild', '/platform:DesktopGL', '/profile:HiDef',
             ("/outputDir:{0}" -f (Join-Path $animatedShaderRoot 'gl\bin')),
             ("/intermediateDir:{0}" -f (Join-Path $animatedShaderRoot 'gl\obj')),
             ("/build:{0}" -f $pbrShader),
             ("/build:{0}" -f $shadowShader),
-            ("/build:{0}" -f $instancedShadowShader))
-        Invoke-DotNetStep 'animated and instanced renderer shaders DirectX' @(
+            ("/build:{0}" -f $instancedShadowShader),
+            ("/build:{0}" -f $particleShader))
+        Invoke-DotNetStep 'animated, instanced and particle renderer shaders DirectX' @(
             'mgcb', '/quiet', '/rebuild', '/platform:Windows', '/profile:HiDef',
             ("/outputDir:{0}" -f (Join-Path $animatedShaderRoot 'dx\bin')),
             ("/intermediateDir:{0}" -f (Join-Path $animatedShaderRoot 'dx\obj')),
             ("/build:{0}" -f $pbrShader),
             ("/build:{0}" -f $shadowShader),
-            ("/build:{0}" -f $instancedShadowShader))
+            ("/build:{0}" -f $instancedShadowShader),
+            ("/build:{0}" -f $particleShader))
 
         if (-not $SkipPhysicsBenchmark) {
             Invoke-DotNetStep 'physics regression benchmark' (

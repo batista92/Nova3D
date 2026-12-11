@@ -41,6 +41,7 @@
     <Content Include="..\..\Docs\AssetManagement.md" PackagePath="content\Docs" />
     <Content Include="..\..\Docs\GltfImport.md" PackagePath="content\Docs" />
     <Content Include="..\..\Docs\rendering.md" PackagePath="content\Docs" />
+    <Content Include="..\..\Docs\particles.md" PackagePath="content\Docs" />
     <Content Include="..\..\Docs\scenes.md" PackagePath="content\Docs" />
     <Content Include="..\..\Docs\Examples\Scenes\**\*"
              PackagePath="content\Docs\Examples\Scenes" />
