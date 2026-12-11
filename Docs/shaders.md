@@ -42,6 +42,25 @@ material parameters should fail clearly.
 - Depth reconstruction and shadow coordinates must use the same conventions as
   the matrices that generated them.
 
+## Shadow depth convention
+
+Every shadow writer and receiver uses the same depth value on every backend:
+the light-space `z / w` from the MonoGame light view-projection. Its range is
+[0, 1] on DirectX and DesktopGL alike.
+
+- Writers (`ShadowDepth.fx`, `InstancedShadow.fx`) store `clip.z / clip.w` in
+  the `SurfaceFormat.Single` cascade and clear to 1.0.
+- Receivers (`PBR.fx`, `Terrain.fx`, `Vegetation.fx`, `LargeTerrain.fx`)
+  compute `projected.z = lightPosition.z / lightPosition.w`. They treat values
+  outside (0, 1) as uncovered and test `projected.z - bias <= storedDepth`.
+- Do not add `z * 0.5 + 0.5` under `#if OPENGL`. MonoGame's GL clip-space
+  fix-up rewrites only `gl_Position`, never a custom varying. Remapping one
+  side breaks the comparison. Remapping both sides wastes half the precision
+  and silently halves every bias. Shadow biases are in [0, 1] light-depth units.
+
+The `pbr-material-csm` capture enforces this end to end: its shadow-presence
+probe fails when cast shadows disappear (see [validation.md](validation.md)).
+
 ## Hot reload
 
 `ShaderHotReload.LoadEffect` consumes compiled `.mgfxo`, not `.fx` source.

@@ -44,4 +44,4 @@ if (captureDirectory is null && captureScene != VisualBenchmarkScene.City)
 
 using var game = new Nova3DBenchmarkGame(captureDirectory, captureScene, performanceReport);
 game.Run();
-return 0;
+return game.ExitCode;

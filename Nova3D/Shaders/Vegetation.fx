@@ -63,9 +63,6 @@ VertexShaderOutput VertexShaderFunction(VertexShaderInput input)
 float SampleShadow(sampler2D shadowSampler,float4 lightPosition,float bias,float radius)
 {
     float3 p=lightPosition.xyz/lightPosition.w;
-#if OPENGL
-    p.z=p.z*0.5+0.5;
-#endif
     float2 uv=p.xy*float2(0.5,-0.5)+0.5;
     if(p.z<=0||p.z>=1||uv.x<=0||uv.x>=1||uv.y<=0||uv.y>=1)return 1.0;
     float shadow=0.0;
@@ -77,9 +74,6 @@ float SampleShadow(sampler2D shadowSampler,float4 lightPosition,float bias,float
 float InsideShadow(float4 lightPosition)
 {
     float3 p=lightPosition.xyz/lightPosition.w;
-#if OPENGL
-    p.z=p.z*0.5+0.5;
-#endif
     float2 uv=p.xy*float2(0.5,-0.5)+0.5;
     return uv.x>0&&uv.x<1&&uv.y>0&&uv.y<1&&p.z>0&&p.z<1?1.0:0.0;
 }
@@ -89,7 +83,8 @@ float CascadedShadow(VertexShaderOutput input,float nDotL)
     int cascade=InsideShadow(input.LightPosition0)>0.5?0:InsideShadow(input.LightPosition1)>0.5?1:InsideShadow(input.LightPosition2)>0.5?2:3;
     float biasScale=cascade==0?1.0:cascade==1?1.5:cascade==2?2.3:3.5;
     float radius=cascade==0?0.8:cascade==1?1.0:cascade==2?1.25:1.6;
-    float bias=max(0.0003,0.0014*(1.0-nDotL))*biasScale;
+    // Bias is in [0, 1] light-space depth units (same as PBR.fx/Terrain.fx).
+    float bias=max(0.0006,0.0028*(1.0-nDotL))*biasScale;
     float shadow,next,blend;
     if(cascade==0)shadow=SampleShadow(ShadowSampler0,input.LightPosition0,bias,radius);
     else if(cascade==1)shadow=SampleShadow(ShadowSampler1,input.LightPosition1,bias,radius);
@@ -108,9 +103,6 @@ float4 PixelShaderFunction(VertexShaderOutput input):COLOR0
     {
         float4 lp=cascade==0?input.LightPosition0:cascade==1?input.LightPosition1:cascade==2?input.LightPosition2:input.LightPosition3;
         float3 p=lp.xyz/lp.w;
-#if OPENGL
-        p.z=p.z*0.5+0.5;
-#endif
         float2 uv=p.xy*float2(0.5,-0.5)+0.5;
         if(uv.x<=0)return float4(1,0,0,1);
         if(uv.x>=1)return float4(1,1,0,1);
@@ -127,9 +119,6 @@ float4 PixelShaderFunction(VertexShaderOutput input):COLOR0
         for(int map=0;map<4;map++)
         {
             float3 test=positions[map].xyz/positions[map].w;
-#if OPENGL
-            test.z=test.z*0.5+0.5;
-#endif
             float2 testUv=test.xy*float2(0.5,-0.5)+0.5;
             anyCoverage=max(anyCoverage,testUv.x>0&&testUv.x<1&&testUv.y>0&&testUv.y<1&&test.z>0&&test.z<1?1.0:0.0);
         }

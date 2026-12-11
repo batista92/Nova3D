@@ -52,6 +52,10 @@ dotnet run --project .\Benchmarks\Nova3D.Benchmarks\Nova3D.Benchmarks.csproj `
 ```
 
 `Pbr` isolates metallic/roughness materials and the four-cascade shader path.
+Its capture also runs a shadow-presence probe: floor inside the leftmost
+sphere's cast shadow must be clearly darker than nearby lit floor (`SHADOW
+PROBE PASS|FAIL`), otherwise the process exits with code 3. The visual baseline
+alone once accepted a scene with no shadows at all.
 `Gltf` imports generated deterministic GLB fixtures and draws one static and one
 skinned animated primitive, including both shadow techniques. No external model
 download is required. Run all committed comparisons with

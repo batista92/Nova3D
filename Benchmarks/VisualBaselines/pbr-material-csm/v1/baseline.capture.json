@@ -15,6 +15,6 @@
   "backBufferFormat": "Color",
   "depthStencilFormat": "Depth24",
   "multiSampleCount": 0,
-  "operatingSystem": "Microsoft Windows 10.0.19045",
+  "operatingSystem": "Microsoft Windows 10.0.26300",
   "processArchitecture": "X64"
 }

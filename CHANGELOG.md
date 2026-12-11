@@ -4,6 +4,27 @@ All notable changes to Nova3D are recorded in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- DesktopGL cascaded shadows on `PBR.fx` and `Terrain.fx` receivers: since the
+  shadow shaders were introduced (0.1.0), `ShadowDepth.fx` and
+  `InstancedShadow.fx` remapped the stored depth with `depth * 0.5 + 0.5` under
+  `OPENGL`, but MonoGame projections already produce z/w in [0, 1] and the GL
+  clip-space fix-up applies only to `gl_Position`. Stored depth was therefore
+  >= 0.5 while these receivers compared the unremapped z/w: receivers in the
+  near half of the light depth range were never shadowed and the rest compared
+  against a wrong depth, so DesktopGL PBR and terrain surfaces showed
+  essentially no cast shadows. Writers now store z/w unchanged on every backend. `Vegetation.fx`, `LargeTerrain.fx` and
+  the benchmark `LargeWorld.fx` had compensated by remapping the receiver too;
+  that remap is removed and their bias constants are doubled, which is the
+  same comparison in [0, 1] units (the city capture is pixel-identical).
+  Generated games carry their own `Shaders/` copies; see
+  [compatibility-0.4.md](Docs/compatibility-0.4.md#shadow-depth-fix-for-existing-games).
+- the `pbr-material-csm` visual scene now lights the spheres from the side so
+  their shadows fall on visible floor, its capture fails (exit code 3) when a
+  shadow-presence probe finds no cast shadow, and its baseline was updated. The
+  `city-benchmark` and `gltf-static-animated` baselines are unchanged.
+
 ## [0.4.0] - 2026-12-10
 
 Upgrade notes and behavior changes: [compatibility-0.4.md](Docs/compatibility-0.4.md).

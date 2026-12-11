@@ -44,6 +44,36 @@ For upgrades from 0.2, apply [compatibility-0.3.md](compatibility-0.3.md) first.
 This is a source-migration statement, not a binary compatibility guarantee:
 rebuild consumers and run their own Release, resize and visual checks.
 
+## Shadow depth fix for existing games
+
+Unreleased after 0.4.0. Every template up to and including 0.4.0 shipped
+`ShadowDepth.fx` and `InstancedShadow.fx` with a DesktopGL-only depth remap.
+`PBR.fx` and `Terrain.fx` receivers then saw no cast shadows on DesktopGL. A
+generated game owns its `Shaders/` copies, so updating the package does not
+fix it. Apply the same change by hand:
+
+1. In `Shaders/ShadowDepth.fx` and `Shaders/InstancedShadow.fx`, delete the
+   remap and its `#if OPENGL`/`#endif` lines, keeping the plain z/w store:
+
+   ```hlsl
+   output.Depth = clipPosition.z / clipPosition.w;   // ShadowDepth.fx
+   output.Depth=clip.z/clip.w;                       // InstancedShadow.fx
+   ```
+
+   The deleted lines are `output.Depth = output.Depth * 0.5 + 0.5;` and
+   `output.Depth=output.Depth*0.5+0.5;`.
+2. If the game uses `Shaders/Vegetation.fx` or `Shaders/LargeTerrain.fx`, also
+   delete their receiver-side `p.z=p.z*0.5+0.5;` / `test.z=test.z*0.5+0.5;`
+   blocks and double their bias constants (`Vegetation.fx`:
+   `max(0.0006,0.0028*(1.0-nDotL))`; `LargeTerrain.fx`:
+   `max(.0005,.0024*(1-nl))`). That keeps their existing results. Do not
+   change only step 1 for them: they would then compare a remapped receiver
+   against an unremapped caster.
+3. Any game-authored shader that samples `ShadowMap0..3` must compare the plain
+   [0, 1] z/w of its light-space position; see [shaders.md](shaders.md).
+4. Rebuild content, check that PBR/terrain surfaces now receive shadows, then
+   check for acne or peter-panning before you tune any game-specific bias.
+
 ## Persisted and automation formats
 
 The package version and a document's schema version are independent. The

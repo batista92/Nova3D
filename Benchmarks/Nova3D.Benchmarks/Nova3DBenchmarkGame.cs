@@ -239,6 +239,8 @@ public sealed class Nova3DBenchmarkGame : Game
                 $"{captureResult.Metadata.Width}x{captureResult.Metadata.Height} | {captureResult.ImagePath}";
             Console.WriteLine(message);
             _logger.Log(LogLevel.Information, "Capture", message);
+            if (_pbrScene is not null)
+                AssertShadowPresence(captureResult);
             Exit();
         }
         if (_performance is not null && _scene is not null)
@@ -261,6 +263,28 @@ public sealed class Nova3DBenchmarkGame : Game
         }
         base.Draw(gameTime);
     }
+
+    /// <summary>
+    /// Visual baselines alone accepted an unshadowed PBR scene for several
+    /// releases, so the PBR capture also asserts that a cast shadow is present.
+    /// The back buffer still holds the exact pixels the PNG was written from.
+    /// </summary>
+    private void AssertShadowPresence(VisualCaptureResult captureResult)
+    {
+        ShadowProbePoints points = _pbrScene!.GetShadowProbePoints(GraphicsDevice.Viewport);
+        int width = captureResult.Metadata.Width;
+        int height = captureResult.Metadata.Height;
+        Color[] pixels = new Color[width * height];
+        GraphicsDevice.GetBackBufferData(pixels);
+        ShadowProbeResult result = ShadowPresenceProbe.Evaluate(pixels, width, height, points);
+        Console.WriteLine(result.Message);
+        _logger.Log(result.Passed ? LogLevel.Information : LogLevel.Error, "Capture", result.Message);
+        if (!result.Passed)
+            ExitCode = 3;
+    }
+
+    /// <summary>Process exit code: nonzero when a capture assertion failed.</summary>
+    public int ExitCode { get; private set; }
 
     protected override void UnloadContent()
     {

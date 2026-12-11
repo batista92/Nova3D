@@ -35,10 +35,11 @@ VertexShaderOutput BuildVertexOutput(float4 localPosition)
     VertexShaderOutput output;
     float4 clipPosition = mul(mul(localPosition, World), LightViewProjection);
     output.Position = clipPosition;
+    // Shadow depth convention: MonoGame projections already produce z/w in
+    // [0, 1] on every backend. The DesktopGL [-1, 1] fix-up is applied only to
+    // gl_Position, never to this varying, so store z/w unchanged. Receivers
+    // compare the same unmodified z/w; see Docs/shaders.md.
     output.Depth = clipPosition.z / clipPosition.w;
-#if OPENGL
-    output.Depth = output.Depth * 0.5 + 0.5;
-#endif
     return output;
 }
 

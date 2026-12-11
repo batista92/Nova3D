@@ -30,17 +30,11 @@ struct VO{float4 Position:SV_POSITION;float3 WorldPosition:TEXCOORD0;float3 Norm
 VO VS(VI i){VO o;o.Position=mul(i.Position,ViewProjection);o.WorldPosition=i.Position.xyz;o.Normal=normalize(i.Normal);float4 p=float4(i.Position.xyz+i.Normal*.35,1);o.L0=mul(p,LightViewProjection0);o.L1=mul(p,LightViewProjection1);o.L2=mul(p,LightViewProjection2);o.L3=mul(p,LightViewProjection3);o.Depth=-mul(i.Position,View).z;return o;}
 
 float Inside(float4 lp){float3 p=lp.xyz/lp.w;
-#if OPENGL
-p.z=p.z*.5+.5;
-#endif
 float2 uv=p.xy*float2(.5,-.5)+.5;return uv.x>0&&uv.x<1&&uv.y>0&&uv.y<1&&p.z>0&&p.z<1?1:0;}
 int Cascade(VO i){return Inside(i.L0)>.5?0:Inside(i.L1)>.5?1:Inside(i.L2)>.5?2:3;}
 float SampleShadow(sampler2D s,float4 lp,float bias,float radius){float3 p=lp.xyz/lp.w;
-#if OPENGL
-p.z=p.z*.5+.5;
-#endif
 float2 uv=p.xy*float2(.5,-.5)+.5;if(p.z<=0||p.z>=1||uv.x<=0||uv.x>=1||uv.y<=0||uv.y>=1)return 1;float v=0;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)v+=p.z-bias<=tex2Dlod(s,float4(uv+float2(x,y)*ShadowMapTexelSize*radius,0,0)).r?1:0;return v/9;}
-float Shadow(VO i,float nl){int c=Cascade(i);float scale=c==0?1:c==1?1.5:c==2?2.3:3.5;float radius=c==0?.8:c==1?1:c==2?1.25:1.6;float b=max(.00025,.0012*(1-nl))*scale;float v=c==0?SampleShadow(S0,i.L0,b,radius):c==1?SampleShadow(S1,i.L1,b,radius):c==2?SampleShadow(S2,i.L2,b,radius):SampleShadow(S3,i.L3,b,radius);return lerp(v,1,saturate((i.Depth-ShadowFadeRange.x)/(ShadowFadeRange.y-ShadowFadeRange.x)));}
+float Shadow(VO i,float nl){int c=Cascade(i);float scale=c==0?1:c==1?1.5:c==2?2.3:3.5;float radius=c==0?.8:c==1?1:c==2?1.25:1.6;float b=max(.0005,.0024*(1-nl))*scale;float v=c==0?SampleShadow(S0,i.L0,b,radius):c==1?SampleShadow(S1,i.L1,b,radius):c==2?SampleShadow(S2,i.L2,b,radius):SampleShadow(S3,i.L3,b,radius);return lerp(v,1,saturate((i.Depth-ShadowFadeRange.x)/(ShadowFadeRange.y-ShadowFadeRange.x)));}
 
 float4 Tri(sampler2D s,float3 p,float3 w){return tex2D(s,p.zy*TextureScale)*w.x+tex2D(s,p.xz*TextureScale)*w.y+tex2D(s,p.xy*TextureScale)*w.z;}
 void TriSurface(sampler2D s,float3 p,float3 n,float3 w,out float3 mappedNormal,out float ao,out float roughness){float4 tx=tex2D(s,p.zy*TextureScale);float4 ty=tex2D(s,p.xz*TextureScale);float4 tz=tex2D(s,p.xy*TextureScale);float2 ex=tx.xy*2-1;float2 ey=ty.xy*2-1;float2 ez=tz.xy*2-1;float3 sx=float3(ex,sqrt(saturate(1-dot(ex,ex))));float3 sy=float3(ey,sqrt(saturate(1-dot(ey,ey))));float3 sz=float3(ez,sqrt(saturate(1-dot(ez,ez))));float3 nx=float3(sx.z*sign(n.x),sx.y,sx.x);float3 ny=float3(sy.x,sy.z*sign(n.y),sy.y);float3 nz=float3(sz.x,sz.y,sz.z*sign(n.z));mappedNormal=normalize(nx*w.x+ny*w.y+nz*w.z);float4 surface=tx*w.x+ty*w.y+tz*w.z;ao=surface.z;roughness=surface.w;}

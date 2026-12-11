@@ -89,7 +89,11 @@ GLB baselines separately on the controlled graphics machine:
 
 The script captures all three deterministic scenes, compares them through the
 distributed CLI contract and writes diffs under `artifacts/visual-diffs/suite`.
-It never updates baselines. Review a capture and use the explicit
+The `pbr-material-csm` capture also runs a shadow-presence probe. It checks
+that floor inside a sphere's cast shadow is measurably darker than nearby lit
+floor (`SHADOW PROBE PASS|FAIL`; ratio at most 0.88, at least 12 luma levels).
+The capture exits with code 3 when shadows are missing, even if an unshadowed
+baseline was accepted. The script never updates baselines. Review a capture and use the explicit
 `nova3d visual update-baseline ... --accept` workflow when a change is intended.
 
 Run the release performance gate with:

@@ -5,8 +5,8 @@
   "captureVersion": 1,
   "image": "baseline.png",
   "captureMetadata": "baseline.capture.json",
-  "imageSha256": "7551bf3cc4bf779d02d48439f477eb0c72e9929d91e68ba0ff07fe979fefaf7a",
-  "captureMetadataSha256": "a050b0d44ceb2960313fdf124be9c3bf0a9ae016194b22a0e3107c27d5b7a021",
+  "imageSha256": "d8b41d8ef43a78be4d69a75ab3a775e01b92f0fe5e0c33b50416cb5244c34e3e",
+  "captureMetadataSha256": "3c8d95d198f0a86faab582510a8dce7a4c72e9047e4e09150c7d3b0bede9459c",
   "channelTolerance": 2,
   "maxDifferentPixelRatio": 0.001,
   "environment": {
@@ -16,7 +16,7 @@
     "backBufferFormat": "Color",
     "depthStencilFormat": "Depth24",
     "multiSampleCount": 0,
-    "operatingSystem": "Microsoft Windows 10.0.19045",
+    "operatingSystem": "Microsoft Windows 10.0.26300",
     "processArchitecture": "X64"
   }
 }

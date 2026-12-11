@@ -28,8 +28,17 @@ internal sealed class PbrScene : IDisposable
     private readonly float[] _cascadeSplits = new float[4];
     private readonly float[] _cascadeBlendStarts = new float[4];
     private bool _showCascades;
-    private readonly NovaDirectionalLight _light = new(new Vector3(-0.4f, -1f, -0.6f),
+    // Sun from the right of the deterministic camera, so each sphere casts its
+    // shadow onto open floor to its left instead of hiding it behind itself.
+    // The capture's shadow-presence probe depends on this direction.
+    private readonly NovaDirectionalLight _light = new(new Vector3(-0.85f, -1f, 0.35f),
         new Vector3(3.0f, 2.85f, 2.65f));
+    private const float SphereRadius = 1f;
+    private const float PlaneHalfExtent = 6f;
+    // Floor points for the capture's shadow-presence probe: one inside the
+    // shadow of the leftmost sphere and one on lit floor in front of it.
+    private static readonly Vector3 ShadowProbeWorldPoint = new(-3.89f, 0f, 0.57f);
+    private static readonly Vector3 LitProbeWorldPoint = new(-3.28f, 0f, 2.05f);
     private readonly (Vector3 Position, Vector3 Albedo, float Metallic, float Roughness)[] _materials =
     {
         (new Vector3(-2.5f, 1f, 0f), new Vector3(1.00f, 0.71f, 0.29f), 1.0f, 0.18f),
@@ -43,7 +52,7 @@ internal sealed class PbrScene : IDisposable
         _skyboxEffect = skyboxEffect;
         _shadowEffect = shadowEffect;
         _sphere = PrimitiveMesh.CreateSphere(device);
-        _plane = PrimitiveMesh.CreatePlane(device);
+        _plane = PrimitiveMesh.CreatePlane(device, PlaneHalfExtent);
         _cube = PrimitiveMesh.CreateCube(device);
         _environment = new IblEnvironment(device);
         _renderContext = new RenderContext(device);
@@ -206,6 +215,61 @@ internal sealed class PbrScene : IDisposable
             _lightViewProjections[cascade] = lightView * lightProjection;
             previousSplit = split;
         }
+    }
+
+    /// <summary>
+    /// Projects the shadow-presence probe points with the camera used by the last
+    /// <see cref="Draw"/>. The geometry is verified analytically first, so a scene,
+    /// light or camera change that invalidates the probe fails loudly instead of
+    /// comparing two lit (or two shadowed) floor regions.
+    /// </summary>
+    public ShadowProbePoints GetShadowProbePoints(Viewport viewport)
+    {
+        var towardLight = -Vector3.Normalize(_light.Direction);
+        const float minimumShadowDepth = 0.35f;
+        const float minimumClearance = 0.35f;
+
+        float shadowRayMiss = NearestSphereMiss(ShadowProbeWorldPoint, towardLight, float.PositiveInfinity);
+        if (shadowRayMiss > -minimumShadowDepth)
+            throw new InvalidOperationException(
+                $"Shadow probe point is not deep inside a cast shadow (sphere miss {shadowRayMiss:F2}).");
+        float litRayMiss = NearestSphereMiss(LitProbeWorldPoint, towardLight, float.PositiveInfinity);
+        if (litRayMiss < minimumClearance)
+            throw new InvalidOperationException(
+                $"Lit probe point is shadowed or too close to a shadow edge (sphere miss {litRayMiss:F2}).");
+
+        foreach (var point in new[] { ShadowProbeWorldPoint, LitProbeWorldPoint })
+        {
+            if (MathF.Abs(point.X) > PlaneHalfExtent - 0.5f || MathF.Abs(point.Z) > PlaneHalfExtent - 0.5f)
+                throw new InvalidOperationException($"Probe point {point} is not on the floor.");
+            var toPoint = point - _renderCamera.Position;
+            float viewMiss = NearestSphereMiss(_renderCamera.Position, Vector3.Normalize(toPoint), toPoint.Length());
+            if (viewMiss < minimumClearance)
+                throw new InvalidOperationException(
+                    $"Probe point {point} is hidden by a sphere from the capture camera (miss {viewMiss:F2}).");
+        }
+
+        var view = _renderCamera.View;
+        var projection = _renderCamera.Projection;
+        var shadowed = viewport.Project(ShadowProbeWorldPoint, projection, view, Matrix.Identity);
+        var lit = viewport.Project(LitProbeWorldPoint, projection, view, Matrix.Identity);
+        return new ShadowProbePoints(new Vector2(shadowed.X, shadowed.Y), new Vector2(lit.X, lit.Y));
+    }
+
+    /// <summary>
+    /// Smallest distance between the segment origin + direction * [0, length] and
+    /// any sphere surface. Negative values mean the segment passes through a sphere.
+    /// </summary>
+    private float NearestSphereMiss(Vector3 origin, Vector3 direction, float length)
+    {
+        var nearest = float.PositiveInfinity;
+        foreach (var material in _materials)
+        {
+            var t = Math.Clamp(Vector3.Dot(material.Position - origin, direction), 0f, length);
+            var distance = Vector3.Distance(origin + direction * t, material.Position) - SphereRadius;
+            nearest = MathF.Min(nearest, distance);
+        }
+        return nearest;
     }
 
     private static Vector3[] BuildFrustumSliceCorners(

@@ -31,10 +31,13 @@ $scenes = @(
 
 foreach ($scene in $scenes) {
     $captureDirectory = Join-Path $OutputRoot $scene.Name
+    # The Pbr capture also runs the shadow-presence probe (SHADOW PROBE line):
+    # floor inside a cast shadow must be clearly darker than nearby lit floor.
+    # It exits nonzero when shadows are missing, even if a baseline matches.
     & dotnet run --project $benchmark -c Release --no-build -- `
         --capture $captureDirectory --scene $scene.Argument
     if ($LASTEXITCODE -ne 0) {
-        throw "Visual capture failed for $($scene.Name)."
+        throw "Visual capture or capture assertion failed for $($scene.Name) (exit $LASTEXITCODE)."
     }
 
     $capture = Join-Path $captureDirectory ($scene.Name + '.png')

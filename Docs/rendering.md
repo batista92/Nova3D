@@ -57,6 +57,8 @@ bounds cause visible popping, not a shadow or camera problem.
 each cascade between `BeginCascade(i)` and `End`, then call `Apply(effect)` for
 receivers. Do not infer shadow coverage from screen distance: diagnose cascade
 selection, light-space XY/Z coverage and receiver normals separately.
+Casters and receivers share one depth convention, plain light-space z/w in
+[0, 1] on every backend; see [shaders.md](shaders.md#shadow-depth-convention).
 
 ## Statistics
 
