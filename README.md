@@ -1,9 +1,10 @@
-# Nova3D v0.4.0
+# Nova3D v0.4.1
 
-A distribuição v0.4.0 usa pacotes locais/anexos da GitHub Release; a publicação
-no nuget.org foi adiada.
+A distribuição v0.4.1 usa pacotes locais/anexos da GitHub Release; a publicação
+no nuget.org foi adiada. A 0.4.1 corrige as sombras em cascata no DesktopGL;
+jogos já gerados precisam aplicar a correção nos próprios shaders.
 Veja a [compatibilidade e migração](Docs/compatibility-0.4.md) e o
-[checklist de release](Docs/RELEASE_0.4.0.md).
+[checklist de release](Docs/RELEASE_0.4.1.md).
 
 Toolkit 3D reutilizável para MonoGame, validado pelo CityBenchmark.
 

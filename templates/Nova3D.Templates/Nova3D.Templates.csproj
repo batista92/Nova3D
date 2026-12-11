@@ -3,7 +3,7 @@
   <PropertyGroup>
     <PackageType>Template</PackageType>
     <PackageId>Nova3D.Templates</PackageId>
-    <Version>0.4.0</Version>
+    <Version>0.4.1</Version>
     <Authors>Bruno Batista</Authors>
     <Copyright>Copyright © 2026 Bruno Batista</Copyright>
     <Description>Project templates for Nova3D.</Description>
@@ -53,6 +53,7 @@
     <Content Include="..\..\Docs\physics.md" PackagePath="content\Docs" />
     <Content Include="..\..\Docs\releasing.md" PackagePath="content\Docs" />
     <Content Include="..\..\Docs\RELEASE_0.4.0.md" PackagePath="content\Docs" />
+    <Content Include="..\..\Docs\RELEASE_0.4.1.md" PackagePath="content\Docs" />
     <Content Include="..\..\Docs\compatibility-0.4.md" PackagePath="content\Docs" />
     <Content Include="..\..\Docs\compatibility-0.3.md" PackagePath="content\Docs" />
     <Content Include="..\..\Docs\validation.md" PackagePath="content\Docs" />

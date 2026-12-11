@@ -46,7 +46,8 @@ rebuild consumers and run their own Release, resize and visual checks.
 
 ## Shadow depth fix for existing games
 
-Unreleased after 0.4.0. Every template up to and including 0.4.0 shipped
+Fixed in 0.4.1. Update all five packages to `0.4.1` together; 0.4.1 has no
+API change. Every template up to and including 0.4.0 shipped
 `ShadowDepth.fx` and `InstancedShadow.fx` with a DesktopGL-only depth remap.
 `PBR.fx` and `Terrain.fx` receivers then saw no cast shadows on DesktopGL. A
 generated game owns its `Shaders/` copies, so updating the package does not

@@ -4,6 +4,13 @@ All notable changes to Nova3D are recorded in this file.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-11
+
+Patch release. No API change; all five packages and the generated template
+references move to `0.4.1`. Existing games must also patch their own
+`Shaders/` copies; see
+[compatibility-0.4.md](Docs/compatibility-0.4.md#shadow-depth-fix-for-existing-games).
+
 ### Fixed
 
 - DesktopGL cascaded shadows on `PBR.fx` and `Terrain.fx` receivers: since the
