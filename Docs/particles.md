@@ -127,8 +127,14 @@ default; set the flag for pipeline-built textures).
 sampler, no shadow maps and writes display-space premultiplied colour like the
 other forward shaders. Required parameters: `ViewProjection`, `CameraRight`,
 `CameraUp`, `ParticleTexture`; optional: `CameraPosition` (streak width
-orientation), `AtlasGrid`, `TexturePremultiplied`. A game copy missing a
-required parameter or the technique throws `InvalidOperationException`.
+orientation), `AtlasGrid`, `TexturePremultiplied`, the scene fog parameters and `FogAdditive`. A game copy
+missing a required parameter or the technique throws
+`InvalidOperationException`.
+
+`RenderContext.Fog` applies per particle (evaluated at the particle centre in
+the vertex shader): premultiplied particles fade to the fog colour and additive
+ones fade out, so far fire does not glow through dense fog. See
+[rendering.md](rendering.md#fog-and-colour-grading).
 
 Two DesktopGL rules apply to edits (MojoShader translation): branches and
 selects are flattened, so the unused path must never produce NaN or Inf (guard

@@ -39,6 +39,18 @@ float HasMetallicRoughnessTexture;
 float HasOcclusionTexture;
 float NormalScale;
 float OcclusionStrength;
+// ImageBasedLighting.Scale (Intensity * Tint) minus 1: the ambient (IBL) term is
+// multiplied by 1 + EnvironmentScaleDelta. MonoGame ignores HLSL initialisers,
+// so an unbound parameter is 0, which keeps the ambient unchanged.
+float3 EnvironmentScaleDelta;
+
+// Scene fog (Nova3D.Rendering.Atmosphere.SceneFog, bound by the materials).
+// FogParameters: mode (0 off, 1 linear, 2 exponential, 3 exponential squared),
+// density, linear start, linear end. FogHeight: base height, height falloff,
+// max opacity. Unbound (zero) means off, and mode 0 returns exactly 0.
+float3 FogColor;
+float4 FogParameters;
+float3 FogHeight;
 
 texture BaseColorTexture;
 sampler2D BaseColorSampler = sampler_state { Texture = <BaseColorTexture>; MinFilter = Linear; MagFilter = Linear; MipFilter = Linear; AddressU = Wrap; AddressV = Wrap; };
@@ -276,6 +288,27 @@ float CalculateCascadedShadow(VertexShaderOutput input, float nDotL, out int cas
     return SampleShadowPcf(ShadowSampler3, input.LightPosition3, bias);
 }
 
+// Same expression in every Nova3D forward shader and in SceneFog.Evaluate.
+// MojoShader flattens selects, so both sides of each one stay finite.
+float SceneFogFactor(float3 worldPosition)
+{
+    float distanceToCamera = length(worldPosition - CameraPosition);
+    float h0 = max(CameraPosition.y - FogHeight.x, 0.0);
+    float h1 = max(worldPosition.y - FogHeight.x, 0.0);
+    float e0 = exp(-min(FogHeight.y * h0, 80.0));
+    float e1 = exp(-min(FogHeight.y * h1, 80.0));
+    float dh = FogHeight.y * (h1 - h0);
+    float safeDh = abs(dh) > 0.0001 ? dh : 0.0001;
+    float heightScale = abs(dh) > 0.0001 ? (e0 - e1) / safeDh : e0;
+    float opticalDepth = min(FogParameters.y * distanceToCamera * heightScale, 80.0);
+    float linearFog = saturate((distanceToCamera - FogParameters.z) /
+                               max(FogParameters.w - FogParameters.z, 0.0001)) * heightScale;
+    float exponentialFog = 1.0 - exp(-opticalDepth);
+    float squaredFog = 1.0 - exp(-opticalDepth * opticalDepth);
+    float fog = FogParameters.x < 1.5 ? linearFog : FogParameters.x < 2.5 ? exponentialFog : squaredFog;
+    return FogParameters.x < 0.5 ? 0.0 : saturate(fog) * FogHeight.z;
+}
+
 float DistributionGGX(float3 normal, float3 halfway, float roughness)
 {
     float a = roughness * roughness;
@@ -374,7 +407,7 @@ float4 PixelShaderFunction(VertexShaderOutput input) : COLOR0
     float3 diffuseContribution = ambientDiffuseWeight * diffuseIbl * ambientOcclusion;
     float3 splitSum = ambientFresnel * brdf.x + brdf.y;
     float3 specularIbl = prefiltered * splitSum * ambientOcclusion;
-    float3 ambient = diffuseContribution + specularIbl;
+    float3 ambient = (diffuseContribution + specularIbl) * (1.0 + EnvironmentScaleDelta);
     float3 color = (direct + ambient) * Exposure;
 
     // 1: albedo para dieletricos / F0 para metais; 2: luz direta;
@@ -407,6 +440,9 @@ float4 PixelShaderFunction(VertexShaderOutput input) : COLOR0
     // versao por canal dessaturava reflexos HDR dourados ate ficarem cinza.
     float luminance = dot(color, float3(0.2126, 0.7152, 0.0722));
     color *= (luminance / (1.0 + luminance)) / max(luminance, 0.0001);
+    // Fog blends in tone-mapped linear space: a fully fogged pixel writes
+    // exactly FogColor (SceneFog.DisplayColor after the encode below).
+    color = lerp(color, FogColor, DebugView < 0.5 ? SceneFogFactor(input.WorldPosition) : 0.0);
     color = pow(saturate(color), 1.0 / 2.2);
     return float4(color, 1.0);
 }

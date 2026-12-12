@@ -20,14 +20,14 @@ matrix conventions.
 1. Update camera, culling, LOD and streaming
 2. Update CSM matrices
 3. Render four shadow cascades
-4. Begin HDR scene
+4. Begin HDR scene (clear with RenderContext.Fog.DisplayColor when fog is on)
 5. Draw sky and opaque world
 6. Draw terrain, vegetation and models
 7. Draw water
 8. Transparent/effects pass: particles and game blended geometry
    (TransparentPass, ParticleRenderer; depth read, no depth write)
 9. Draw debug geometry
-10. Resolve HDR, bloom and FXAA
+10. Resolve HDR, bloom, FXAA and colour grading (HdrPostProcessPipeline.Grading)
 11. Full-screen overlay: tint or flash (ScreenOverlay)
 12. UI
 ```
@@ -47,6 +47,58 @@ sorts premultiplied batches back to front. `ScreenOverlay.Draw` covers the
 whole back buffer after post-processing and before UI, with an intensity cap
 (`MaxIntensity`) for reduced flashing. There are no soft particles: the scene
 depth buffer is not readable. See [particles.md](particles.md).
+
+## Fog and colour grading
+
+`RenderContext.Fog` (`SceneFog`, `Nova3D.Rendering.Atmosphere`) is distance
+and height fog shared by every forward shader: `PBR.fx` (all three
+techniques), `Terrain.fx`, `LargeTerrain.fx`, `Vegetation.fx`, `Water.fx` and
+`Particles.fx`. `PbrMaterial`, `TerrainMaterial`, `ForwardLitMaterial`,
+`WaterMaterial` and `ParticleRenderer` bind it on every apply, so all families
+agree; a game shader can call `SceneFog.Apply(effect)` too. It is off by
+default (`FogMode.None`) and then every shader returns its unfogged colour bit
+for bit.
+
+```csharp
+var fog = renderContext.Fog;
+fog.SetExponential(new Vector3(0.20f, 0.23f, 0.26f), density: 0.0065f);
+fog.SetHeight(baseHeight: 0f, falloff: 0.025f);   // thinner with altitude
+post.BeginScene(fog.DisplayColor);                 // background = fully fogged geometry
+
+post.Grading.ExposureStops = -0.2f;
+post.Grading.Saturation = 0.72f;
+post.Grading.Contrast = 1.12f;
+post.Grading.Tint = new Vector3(0.94f, 0.98f, 1.05f);
+```
+
+- Modes: `Linear` (`Start`/`End`), `Exponential` and `ExponentialSquared`
+  (`Density`). `SetHeight` makes density fall off as
+  `exp(-falloff * (y - base))`; shaders integrate it along the camera ray in
+  closed form. `MaxOpacity` caps the factor. `Evaluate(camera, point)` is the
+  CPU reference of the shader expression.
+- `Color` is linear RGB in the forward shaders' tone-mapped [0, 1] space,
+  applied after tone mapping and before their gamma encode: a fully fogged
+  pixel writes exactly `Color`. Clear the scene with `DisplayColor` (gamma 2.2)
+  so fogged geometry meets the background. The skybox is not fogged.
+- Additive particles fade to black and premultiplied ones to the fog colour.
+  Water opacity rises to 1 with fog. The legacy grey distance fades in
+  `LargeTerrain.fx` (1500-2900) and `Vegetation.fx` (900-1550) are unchanged and
+  apply before scene fog.
+- Cost: one `length`, two `exp` and a few ALU per pixel (per vertex for
+  particles); no sampler, no extra pass.
+
+`HdrPostProcessPipeline.Grading` (`ColorGrading`) runs in the final composite
+after ACES tone mapping: `Tint`, `Saturation`, lift/gain, `Gamma`, the gamma-2.2
+encode, `Contrast` around 0.5, then an optional strip `Lut`
+(`CreateIdentityLut` exports a neutral one). `ExposureStops` scales the HDR
+input. While the grade is identity (exposure may differ) the pipeline keeps the
+ungraded `CompositeFinal` technique; otherwise it uses `CompositeGraded` or
+`CompositeGradedLut` (`LastCompositeTechnique` reports which), and throws
+`InvalidOperationException` when an older game copy of `PostProcess.fx` lacks
+them. An identity grade through the graded technique is pixel-equal to
+`CompositeFinal` (checked by the `atmosphere-grading` capture). Every fog and
+grading property is validated and allocation-free to change, so they can follow
+storm or lightning state every frame.
 
 ## Meshes
 

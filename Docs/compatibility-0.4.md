@@ -75,6 +75,16 @@ fix it. Apply the same change by hand:
 4. Rebuild content, check that PBR/terrain surfaces now receive shadows, then
    check for acne or peter-panning before you tune any game-specific bias.
 
+## Fog, grading, IBL scale and water parameters (unreleased)
+
+Not in a published package yet. The new C# API is additive and old game
+`Shaders/` copies keep rendering as before, but fog, IBL `Intensity`/`Tint` and
+`WaterMaterial.Appearance` have no effect until the game refreshes `PBR.fx`,
+`Terrain.fx`, `LargeTerrain.fx`, `Vegetation.fx`, `Water.fx`, `Particles.fx`
+and `PostProcess.fx`; a non-identity `HdrPostProcessPipeline.Grading` throws
+with an old `PostProcess.fx`. Follow the
+[migration note in shaders.md](shaders.md#migration-note-for-game-owned-shader-copies).
+
 ## Persisted and automation formats
 
 The package version and a document's schema version are independent. The

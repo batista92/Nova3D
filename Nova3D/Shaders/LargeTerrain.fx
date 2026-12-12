@@ -11,6 +11,14 @@ float4x4 ViewProjection,View,LightViewProjection0,LightViewProjection1,LightView
 float3 LightDirection,CameraPosition;
 float2 ShadowMapTexelSize,ShadowFadeRange;
 float TextureScale,TriplanarSharpness,ShadowDebugMode;
+// Scene fog (Nova3D.Rendering.Atmosphere.SceneFog, bound by TerrainMaterial).
+// FogParameters: mode (0 off, 1 linear, 2 exponential, 3 exponential squared),
+// density, linear start, linear end. FogHeight: base height, height falloff,
+// max opacity. Unbound (zero) means off, and mode 0 returns exactly 0. The
+// fixed 1500-2900 grey fade below predates it and is kept unchanged.
+float3 FogColor;
+float4 FogParameters;
+float3 FogHeight;
 
 texture GrassAlbedoHeight; sampler2D GrassA=sampler_state{Texture=<GrassAlbedoHeight>;MinFilter=Linear;MagFilter=Linear;MipFilter=Linear;AddressU=Wrap;AddressV=Wrap;};
 texture DirtAlbedoHeight; sampler2D DirtA=sampler_state{Texture=<DirtAlbedoHeight>;MinFilter=Linear;MagFilter=Linear;MipFilter=Linear;AddressU=Wrap;AddressV=Wrap;};
@@ -36,6 +44,26 @@ float SampleShadow(sampler2D s,float4 lp,float bias,float radius){float3 p=lp.xy
 float2 uv=p.xy*float2(.5,-.5)+.5;if(p.z<=0||p.z>=1||uv.x<=0||uv.x>=1||uv.y<=0||uv.y>=1)return 1;float v=0;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)v+=p.z-bias<=tex2Dlod(s,float4(uv+float2(x,y)*ShadowMapTexelSize*radius,0,0)).r?1:0;return v/9;}
 float Shadow(VO i,float nl){int c=Cascade(i);float scale=c==0?1:c==1?1.5:c==2?2.3:3.5;float radius=c==0?.8:c==1?1:c==2?1.25:1.6;float b=max(.0005,.0024*(1-nl))*scale;float v=c==0?SampleShadow(S0,i.L0,b,radius):c==1?SampleShadow(S1,i.L1,b,radius):c==2?SampleShadow(S2,i.L2,b,radius):SampleShadow(S3,i.L3,b,radius);return lerp(v,1,saturate((i.Depth-ShadowFadeRange.x)/(ShadowFadeRange.y-ShadowFadeRange.x)));}
 
+// Same expression in every Nova3D forward shader and in SceneFog.Evaluate.
+// MojoShader flattens selects, so both sides of each one stay finite.
+float SceneFogFactor(float3 worldPosition)
+{
+    float distanceToCamera=length(worldPosition-CameraPosition);
+    float h0=max(CameraPosition.y-FogHeight.x,0.0);
+    float h1=max(worldPosition.y-FogHeight.x,0.0);
+    float e0=exp(-min(FogHeight.y*h0,80.0));
+    float e1=exp(-min(FogHeight.y*h1,80.0));
+    float dh=FogHeight.y*(h1-h0);
+    float safeDh=abs(dh)>0.0001?dh:0.0001;
+    float heightScale=abs(dh)>0.0001?(e0-e1)/safeDh:e0;
+    float opticalDepth=min(FogParameters.y*distanceToCamera*heightScale,80.0);
+    float linearFog=saturate((distanceToCamera-FogParameters.z)/max(FogParameters.w-FogParameters.z,0.0001))*heightScale;
+    float exponentialFog=1.0-exp(-opticalDepth);
+    float squaredFog=1.0-exp(-opticalDepth*opticalDepth);
+    float fog=FogParameters.x<1.5?linearFog:FogParameters.x<2.5?exponentialFog:squaredFog;
+    return FogParameters.x<0.5?0.0:saturate(fog)*FogHeight.z;
+}
+
 float4 Tri(sampler2D s,float3 p,float3 w){return tex2D(s,p.zy*TextureScale)*w.x+tex2D(s,p.xz*TextureScale)*w.y+tex2D(s,p.xy*TextureScale)*w.z;}
 void TriSurface(sampler2D s,float3 p,float3 n,float3 w,out float3 mappedNormal,out float ao,out float roughness){float4 tx=tex2D(s,p.zy*TextureScale);float4 ty=tex2D(s,p.xz*TextureScale);float4 tz=tex2D(s,p.xy*TextureScale);float2 ex=tx.xy*2-1;float2 ey=ty.xy*2-1;float2 ez=tz.xy*2-1;float3 sx=float3(ex,sqrt(saturate(1-dot(ex,ex))));float3 sy=float3(ey,sqrt(saturate(1-dot(ey,ey))));float3 sz=float3(ez,sqrt(saturate(1-dot(ez,ez))));float3 nx=float3(sx.z*sign(n.x),sx.y,sx.x);float3 ny=float3(sy.x,sy.z*sign(n.y),sy.y);float3 nz=float3(sz.x,sz.y,sz.z*sign(n.z));mappedNormal=normalize(nx*w.x+ny*w.y+nz*w.z);float4 surface=tx*w.x+ty*w.y+tz*w.z;ao=surface.z;roughness=surface.w;}
 
@@ -53,6 +81,7 @@ float4 PS(VO i):COLOR0
     float3 l=normalize(-LightDirection),v=normalize(CameraPosition-i.WorldPosition),h=normalize(l+v);float nl=max(dot(n,l),0);float spec=pow(max(dot(n,h),0),lerp(48,5,rough))*(1-rough)*.35;float shadow=Shadow(i,max(dot(gn,l),0));
     float3 color=albedo*(.30*ao+.70*nl*lerp(.45,1,shadow))+spec*shadow;
     float fog=saturate((distance(CameraPosition,i.WorldPosition)-1500)/1400);color=lerp(color,float3(.38,.42,.47),fog);
+    color=lerp(color,FogColor,SceneFogFactor(i.WorldPosition));
     if(ShadowDebugMode>.5&&ShadowDebugMode<1.5){int c=Cascade(i);return c==0?float4(1,0,0,1):c==1?float4(0,1,0,1):c==2?float4(0,0,1,1):float4(1,1,0,1);}
     if(ShadowDebugMode>2.5&&ShadowDebugMode<3.5)return float4(shadow,shadow,shadow,1);
     return float4(pow(saturate(color),1/2.2),1);

@@ -21,6 +21,14 @@ float4 CascadeSplits;
 float4 CascadeBlendStarts;
 float ShadowDebugMode;
 float MaterialMode;
+// Scene fog (Nova3D.Rendering.Atmosphere.SceneFog, bound by ForwardLitMaterial).
+// FogParameters: mode (0 off, 1 linear, 2 exponential, 3 exponential squared),
+// density, linear start, linear end. FogHeight: base height, height falloff,
+// max opacity. Unbound (zero) means off, and mode 0 returns exactly 0. The
+// fixed 900-1550 per-vertex grey fade (output.Fog) predates it and is kept.
+float3 FogColor;
+float4 FogParameters;
+float3 FogHeight;
 texture ShadowMap0; sampler2D ShadowSampler0=sampler_state{Texture=<ShadowMap0>;MinFilter=Point;MagFilter=Point;MipFilter=None;AddressU=Clamp;AddressV=Clamp;};
 texture ShadowMap1; sampler2D ShadowSampler1=sampler_state{Texture=<ShadowMap1>;MinFilter=Point;MagFilter=Point;MipFilter=None;AddressU=Clamp;AddressV=Clamp;};
 texture ShadowMap2; sampler2D ShadowSampler2=sampler_state{Texture=<ShadowMap2>;MinFilter=Point;MagFilter=Point;MipFilter=None;AddressU=Clamp;AddressV=Clamp;};
@@ -58,6 +66,26 @@ VertexShaderOutput VertexShaderFunction(VertexShaderInput input)
     output.LightPosition2=mul(shadowPosition,LightViewProjection2);
     output.LightPosition3=mul(shadowPosition,LightViewProjection3);
     return output;
+}
+
+// Same expression in every Nova3D forward shader and in SceneFog.Evaluate.
+// MojoShader flattens selects, so both sides of each one stay finite.
+float SceneFogFactor(float3 worldPosition)
+{
+    float distanceToCamera=length(worldPosition-CameraPosition);
+    float h0=max(CameraPosition.y-FogHeight.x,0.0);
+    float h1=max(worldPosition.y-FogHeight.x,0.0);
+    float e0=exp(-min(FogHeight.y*h0,80.0));
+    float e1=exp(-min(FogHeight.y*h1,80.0));
+    float dh=FogHeight.y*(h1-h0);
+    float safeDh=abs(dh)>0.0001?dh:0.0001;
+    float heightScale=abs(dh)>0.0001?(e0-e1)/safeDh:e0;
+    float opticalDepth=min(FogParameters.y*distanceToCamera*heightScale,80.0);
+    float linearFog=saturate((distanceToCamera-FogParameters.z)/max(FogParameters.w-FogParameters.z,0.0001))*heightScale;
+    float exponentialFog=1.0-exp(-opticalDepth);
+    float squaredFog=1.0-exp(-opticalDepth*opticalDepth);
+    float fog=FogParameters.x<1.5?linearFog:FogParameters.x<2.5?exponentialFog:squaredFog;
+    return FogParameters.x<0.5?0.0:saturate(fog)*FogHeight.z;
 }
 
 float SampleShadow(sampler2D shadowSampler,float4 lightPosition,float bias,float radius)
@@ -141,6 +169,7 @@ float4 PixelShaderFunction(VertexShaderOutput input):COLOR0
     else
         color=input.Color.rgb*(0.24+nDotL*0.76*shadow);
     color=lerp(color,float3(0.38,0.42,0.47),input.Fog);
+    color=lerp(color,FogColor,SceneFogFactor(input.WorldPosition));
     color=pow(saturate(color),1.0/2.2);
     return float4(color,1.0);
 }

@@ -37,5 +37,6 @@ public sealed class TerrainMaterial : Material
         Effect.Parameters["TextureScale"]?.SetValue(TextureScale);
         Effect.Parameters["TriplanarSharpness"]?.SetValue(TriplanarSharpness);
         Layers.Apply(Effect);
+        context.Fog.Apply(Effect);
     }
 }

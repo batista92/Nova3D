@@ -44,6 +44,7 @@ public sealed class ParticleRenderer : IDisposable
     private EffectParameter? _cameraUp;
     private EffectParameter? _atlasGrid;
     private EffectParameter? _texturePremultiplied;
+    private EffectParameter? _fogAdditive;
     private EffectParameter? _texture;
     private bool _disposed;
 
@@ -147,6 +148,9 @@ public sealed class ParticleRenderer : IDisposable
         _atlasGrid?.SetValue(new Vector2(material.AtlasColumns, material.AtlasRows));
         _texturePremultiplied?.SetValue(material.Texture is not null && material.TexturePremultiplied ? 1f : 0f);
         _texture!.SetValue(material.Texture ?? _defaultTexture);
+        // Scene fog: additive batches fade out, premultiplied batches take the fog colour.
+        context.Fog.Apply(effect);
+        _fogAdditive?.SetValue(material.BlendMode == TransparentBlendMode.Additive ? 1f : 0f);
         device.SamplerStates[0] = SamplerState.LinearClamp;
 
         _bindings[0] = new VertexBufferBinding(_corners);
@@ -189,6 +193,7 @@ public sealed class ParticleRenderer : IDisposable
         _cameraPosition = parameters["CameraPosition"];
         _atlasGrid = parameters["AtlasGrid"];
         _texturePremultiplied = parameters["TexturePremultiplied"];
+        _fogAdditive = parameters["FogAdditive"];
         _technique = technique;
         _boundEffect = effect;
 

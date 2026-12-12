@@ -51,8 +51,11 @@ public sealed class PbrMaterial : Material
         Effect.Parameters["PrefilteredMap"]?.SetValue(Environment.PrefilteredMap);
         Effect.Parameters["BrdfLut"]?.SetValue(Environment.BrdfLut);
         Effect.Parameters["MaxReflectionLod"]?.SetValue(Environment.PrefilteredMipCount - 1f);
+        // Sent as an offset from 1 so an unbound parameter (0) is identity.
+        Effect.Parameters["EnvironmentScaleDelta"]?.SetValue(Environment.Scale - Vector3.One);
         Effect.Parameters["DebugView"]?.SetValue((float)DebugView);
         Effect.Parameters["ShowCascades"]?.SetValue(ShowCascades ? 1f : 0f);
+        context.Fog.Apply(Effect);
     }
 
     public void ApplySurface(Matrix world)

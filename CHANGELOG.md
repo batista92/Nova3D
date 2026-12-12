@@ -58,8 +58,47 @@ All notable changes to Nova3D are recorded in this file.
   exhaustion, continuous emission, integration, sorting, JSON, 0 B over 2,000
   frames) run in `RenderingContractTests`; `--particle-benchmark OUTPUT.json`
   measures 5k/20k/50k particles.
+- Scene fog (`Nova3D.Rendering.Atmosphere`): `RenderContext.Fog` (`SceneFog`,
+  `FogMode`) adds linear, exponential or exponential-squared distance fog with
+  optional height falloff, colour, density and a maximum opacity, applied
+  consistently by `PBR.fx` (all techniques), `Terrain.fx`, `LargeTerrain.fx`,
+  `Vegetation.fx`, `Water.fx` and `Particles.fx`. Off by default (shaders return
+  their unfogged colour exactly); no sampler or pass; `Evaluate` is the CPU
+  reference and `DisplayColor` the matching clear colour.
+- Colour grading: `HdrPostProcessPipeline.Grading` (`ColorGrading`) with
+  exposure stops, tint, saturation, contrast, lift/gamma/gain and an optional
+  strip LUT (`CreateIdentityLut`). Identity by default and then the pipeline
+  keeps `CompositeFinal`; new `CompositeGraded` and `CompositeGradedLut`
+  techniques in `PostProcess.fx`; an identity grade through them is pixel-equal.
+- `ImageBasedLighting.CreateGradient(zenith, horizon, ground)` and
+  `CreateUniform` bake every IBL texture (environment, irradiance, GGX
+  prefiltered cubes and BRDF LUT) and own them (`OwnsTextures`, `Dispose`);
+  runtime `Intensity` and `Tint` scale the ambient term through
+  `EnvironmentScaleDelta` without re-upload. `ImageBasedLighting` is now
+  `IDisposable`; constructor-made instances still borrow their textures.
+- `WaterMaterial.Appearance` (`WaterAppearance`): shallow, deep and sky
+  colours, wave amplitude, frequency, speed and chop, roughness and opacity.
+  The defaults render the 0.4 water bit for bit.
+- `atmosphere-grading` visual baseline with fog convergence on every shader
+  family, height fog, identity/LUT/saturation grading, IBL scale, water and
+  allocation probes (exit code 4), plus headless atmosphere contracts in
+  `RenderingContractTests`. The five existing baselines are unchanged.
+- Existing games: old `Shaders/` copies keep working but ignore the new
+  parameters, and a non-identity grade throws with an old `PostProcess.fx`.
+  Refresh `PBR.fx`, `Terrain.fx`, `LargeTerrain.fx`, `Vegetation.fx`,
+  `Water.fx`, `Particles.fx` and `PostProcess.fx`; see
+  [shaders.md](Docs/shaders.md#migration-note-for-game-owned-shader-copies).
+
+### Changed
+
+- `Water.fx` uses `ps_4_0` on DirectX (it exceeded `ps_4_0_level_9_1` already
+  in 0.4 and did not compile there). DesktopGL is unchanged.
 
 ### Fixed
+
+- `TerrainLayerSet.Apply` (every `TerrainMaterial` apply) no longer allocates:
+  it built two interpolated parameter names per layer per frame (488 B per
+  frame with four layers), found by the `atmosphere-grading` allocation probe.
 
 - `CascadedShadowMap.Update` and `Apply` no longer allocate per frame. 0.4.x
   allocated 1,384 B per frame (936 B in `Update`: a camera `BoundingFrustum`,

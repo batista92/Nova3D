@@ -4,7 +4,7 @@ using Nova3D.Rendering.Instancing;
 using Nova3D.Rendering.Shadows;
 
 // Headless regressions for the CPU halves of CSM fitting (F12), static glTF
-// instancing culling (F14) and particles (F1, F20). GPU behaviour is covered by
+// instancing culling (F14), particles (F1, F20) and atmosphere (F8, F17-F19). GPU behaviour is covered by
 // the gltf-instanced-csm and particles-effects visual captures.
 
 var checks = 0;
@@ -120,9 +120,13 @@ checks++;
 var particleSummary = ParticleContracts.Run();
 checks++;
 
+// F8/F17/F18/F19: scene fog, colour grading, sky-gradient IBL baking and water parameters.
+var atmosphereSummary = AtmosphereContracts.Run();
+checks++;
+
 Console.WriteLine($"RENDERING CONTRACT PASS | checks {checks} | CSM fit 0 B/2000 frames, bit-identical to 0.4.1 | " +
                   $"chunk cull {spheres.Length} spheres x {frusta.Count} frusta, {chunks.ChunkCount} chunks, 0 B | " +
-                  particleSummary);
+                  particleSummary + " | " + atmosphereSummary);
 return 0;
 
 static void Require(bool condition, string message)

@@ -17,7 +17,7 @@ for (int index = 0; index < args.Length; index++)
     {
         if (!Enum.TryParse(args[++index], ignoreCase: true, out captureScene))
         {
-            Console.Error.WriteLine("Unknown scene. Use City, Pbr, Gltf, GltfInstanced or Particles.");
+            Console.Error.WriteLine("Unknown scene. Use City, Pbr, Gltf, GltfInstanced, Particles or Atmosphere.");
             return 2;
         }
         continue;
@@ -41,7 +41,7 @@ for (int index = 0; index < args.Length; index++)
         continue;
     }
 
-    Console.Error.WriteLine("Usage: Nova3D.Benchmarks [--capture OUTPUT_DIRECTORY] [--scene City|Pbr|Gltf|GltfInstanced|Particles] " +
+    Console.Error.WriteLine("Usage: Nova3D.Benchmarks [--capture OUTPUT_DIRECTORY] [--scene City|Pbr|Gltf|GltfInstanced|Particles|Atmosphere] " +
         "[--performance-report OUTPUT.json] [--instancing-benchmark OUTPUT.json] [--particle-benchmark OUTPUT.json]");
     return 2;
 }

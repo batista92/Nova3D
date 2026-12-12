@@ -22,9 +22,13 @@ The repository flow validates:
    report/budget contracts;
 4. the rendering CPU contract (`RenderingContractTests`: CSM cascade fit
    bit-identical to 0.4.1 and allocation-free, instance chunk culling equal to a
-   brute-force frustum test and allocation-free), the skinning palette
-   CPU/allocation regression, and the 48-joint skinning plus PBR, shadow and
-   instanced-shadow shader builds for DesktopGL and DirectX HiDef;
+   brute-force frustum test and allocation-free, particle and atmosphere
+   contracts: fog/grading/water defaults, validation, the fog CPU reference,
+   sky-gradient IBL baking and 0 B parameter changes), the skinning palette
+   CPU/allocation regression, the 48-joint skinning plus PBR, shadow,
+   instanced-shadow, particle, post-process and water shader builds for
+   DesktopGL and DirectX HiDef, and the Terrain/LargeTerrain/Vegetation builds
+   for DesktopGL;
 5. the headless physics regression benchmark;
 6. Release builds of all projects under `Samples/`, including `DataDrivenScene`
    and `SceneFlow`, followed by a headless `SceneFlow --smoke` lifecycle check;

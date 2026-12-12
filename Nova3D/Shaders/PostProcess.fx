@@ -2,9 +2,13 @@
     #define SV_POSITION POSITION
     #define VS_SHADERMODEL vs_3_0
     #define PS_SHADERMODEL ps_3_0
+    #define PS_GRADED_SHADERMODEL ps_3_0
 #else
     #define VS_SHADERMODEL vs_4_0_level_9_1
     #define PS_SHADERMODEL ps_4_0_level_9_1
+    // The graded composition exceeds the level_9_1 instruction budget; it is
+    // HiDef-only like the PBR pixel path.
+    #define PS_GRADED_SHADERMODEL ps_4_0
 #endif
 
 float4x4 MatrixTransform;
@@ -68,7 +72,59 @@ float4 Composite(VSOut input):COLOR0
     return float4(pow(mapped,1.0/2.2),1);
 }
 
+// Colour grading (ColorGrading in HdrPostProcessPipeline). The C# side sends
+// offsets from identity, so every step below multiplies by exactly 1 or adds
+// exactly 0 for an identity grade and renders the same pixels as Composite.
+float3 GradeTint = float3(1,1,1);
+float2 GradeSaturationContrast;       // saturation - 1, contrast - 1
+float3 GradeLift;
+float3 GradeGain = float3(1,1,1);
+float3 GradeGammaExponent;            // 1 / gamma - 1
+float4 GradeLutParameters;            // size, 1 / width, 1 / height, strength
+texture GradeLut;
+sampler2D GradeLutSampler = sampler_state { Texture=<GradeLut>; MinFilter=Linear; MagFilter=Linear; MipFilter=None; AddressU=Clamp; AddressV=Clamp; };
+
+float3 GradeLinear(float2 uv)
+{
+    float3 scene=pow(saturate(Fxaa(uv)),2.2);
+    float3 bloom=pow(saturate(tex2D(BloomSampler,uv).rgb),2.2);
+    float3 c=Aces((scene+bloom*BloomStrength)*Exposure);
+    c*=GradeTint;
+    c=max(c+(c-Luma(c))*GradeSaturationContrast.x,0);
+    c=saturate(c*GradeGain+GradeLift*(1-c));
+    // c^(1/gamma) written as c * c^(1/gamma - 1): pow(x, 0) is exactly 1.
+    c*=pow(max(c,0.000001),GradeGammaExponent);
+    float3 display=pow(c,1.0/2.2);
+    return saturate(display+(display-0.5)*GradeSaturationContrast.y);
+}
+
+// Strip LUT: size*size by size texels; red across a cell, green down, blue picks the cell.
+float3 SampleLut(float3 c)
+{
+    float size=GradeLutParameters.x;
+    float blue=c.b*(size-1);
+    float cell0=floor(blue);
+    float cell1=min(cell0+1,size-1);
+    float2 uv=float2((c.r*(size-1)+0.5)*GradeLutParameters.y,(c.g*(size-1)+0.5)*GradeLutParameters.z);
+    float3 a=tex2D(GradeLutSampler,uv+float2(cell0*size*GradeLutParameters.y,0)).rgb;
+    float3 b=tex2D(GradeLutSampler,uv+float2(cell1*size*GradeLutParameters.y,0)).rgb;
+    return lerp(a,b,blue-cell0);
+}
+
+float4 CompositeGradedPS(VSOut input):COLOR0
+{
+    return float4(GradeLinear(input.TexCoord),1);
+}
+
+float4 CompositeGradedLutPS(VSOut input):COLOR0
+{
+    float3 display=GradeLinear(input.TexCoord);
+    return float4(lerp(display,SampleLut(display),GradeLutParameters.w),1);
+}
+
 technique ExtractBloom { pass P0 { VertexShader=compile VS_SHADERMODEL VSMain(); PixelShader=compile PS_SHADERMODEL Extract(); } }
 technique BlurH { pass P0 { VertexShader=compile VS_SHADERMODEL VSMain(); PixelShader=compile PS_SHADERMODEL BlurHorizontal(); } }
 technique BlurV { pass P0 { VertexShader=compile VS_SHADERMODEL VSMain(); PixelShader=compile PS_SHADERMODEL BlurVertical(); } }
 technique CompositeFinal { pass P0 { VertexShader=compile VS_SHADERMODEL VSMain(); PixelShader=compile PS_SHADERMODEL Composite(); } }
+technique CompositeGraded { pass P0 { VertexShader=compile VS_SHADERMODEL VSMain(); PixelShader=compile PS_GRADED_SHADERMODEL CompositeGradedPS(); } }
+technique CompositeGradedLut { pass P0 { VertexShader=compile VS_SHADERMODEL VSMain(); PixelShader=compile PS_GRADED_SHADERMODEL CompositeGradedLutPS(); } }

@@ -34,5 +34,6 @@ public sealed class ForwardLitMaterial : Material
         Effect.Parameters["CameraPosition"]?.SetValue(camera.Position);
         Effect.Parameters["LightDirection"]?.SetValue(Vector3.Normalize(LightDirection));
         Effect.Parameters["MaterialMode"]?.SetValue(MaterialMode);
+        context.Fog.Apply(Effect);
     }
 }

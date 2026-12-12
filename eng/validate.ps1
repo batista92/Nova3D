@@ -939,6 +939,28 @@ try {
             ("/build:{0}" -f $instancedShadowShader),
             ("/build:{0}" -f $particleShader))
 
+        # M5c: fog, grading and water parameters. Terrain, LargeTerrain and
+        # Vegetation use texlod, which the DirectX level_9_1 profile rejects
+        # (unchanged since 0.4), so they are compiled for DesktopGL only.
+        $atmosphereShaderRoot = Join-Path $repository 'Benchmarks\SkinningSpike\obj\atmosphere-shaders'
+        $postProcessShader = Join-Path $repository 'Nova3D\Shaders\PostProcess.fx'
+        $waterShader = Join-Path $repository 'Nova3D\Shaders\Water.fx'
+        Invoke-DotNetStep 'atmosphere shaders (fog, grading, water) DesktopGL' @(
+            'mgcb', '/quiet', '/rebuild', '/platform:DesktopGL', '/profile:HiDef',
+            ("/outputDir:{0}" -f (Join-Path $atmosphereShaderRoot 'gl\bin')),
+            ("/intermediateDir:{0}" -f (Join-Path $atmosphereShaderRoot 'gl\obj')),
+            ("/build:{0}" -f $postProcessShader),
+            ("/build:{0}" -f $waterShader),
+            ("/build:{0}" -f (Join-Path $repository 'Nova3D\Shaders\Terrain.fx')),
+            ("/build:{0}" -f (Join-Path $repository 'Nova3D\Shaders\LargeTerrain.fx')),
+            ("/build:{0}" -f (Join-Path $repository 'Nova3D\Shaders\Vegetation.fx')))
+        Invoke-DotNetStep 'atmosphere shaders (grading, water) DirectX' @(
+            'mgcb', '/quiet', '/rebuild', '/platform:Windows', '/profile:HiDef',
+            ("/outputDir:{0}" -f (Join-Path $atmosphereShaderRoot 'dx\bin')),
+            ("/intermediateDir:{0}" -f (Join-Path $atmosphereShaderRoot 'dx\obj')),
+            ("/build:{0}" -f $postProcessShader),
+            ("/build:{0}" -f $waterShader))
+
         if (-not $SkipPhysicsBenchmark) {
             Invoke-DotNetStep 'physics regression benchmark' (
                 @('run', '--project', $physicsBenchmark, '-c', 'Release') +

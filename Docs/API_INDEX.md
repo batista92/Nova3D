@@ -27,10 +27,11 @@ Read [rendering.md](rendering.md). See the
 |---|---|---|
 | `Camera3D` | View, projection, frustum and viewport state. | Game-owned state; no disposal. |
 | `Mesh` | Indexed GPU mesh with 16/32-bit indices. | Owner; disposes buffers unless `ownsBuffers: false`. |
-| `RenderContext` | Per-frame device, camera, statistics and profiler context. | Long-lived game object; borrows device/camera. Call `BeginFrame` once. |
+| `RenderContext` | Per-frame device, camera, statistics, profiler and scene `Fog` context. | Long-lived game object; borrows device/camera. Call `BeginFrame` once; `Fog` persists across frames. |
+| `SceneFog`, `FogMode` | Distance (linear, exponential, exponential-squared) and height fog for every forward shader; `Evaluate` is the CPU reference, `DisplayColor` the matching clear colour. Off by default; changes allocate nothing (`Nova3D.Rendering.Atmosphere`). | Owned by `RenderContext`; no disposal. |
 | `RenderStatistics` | Draw, triangle, instance, chunk and shadow counters. | Owned by `RenderContext` or game; no disposal. |
 | `DirectionalLight` | Directional light parameters. | Value-like game state; no disposal. |
-| `ImageBasedLighting` | Environment textures and PBR intensities. | Borrower; textures retain their existing owner. |
+| `ImageBasedLighting` | Split-sum IBL textures; `CreateGradient(zenith, horizon, ground)` / `CreateUniform` bake every texture; runtime `Intensity` and `Tint` scale the ambient term without re-upload, 0 B. | Constructor: borrower, textures keep their owner. Factories: owner (`OwnsTextures`); `Dispose` releases them on the graphics thread. |
 | `Material` | Base contract that applies an `Effect` to a frame. | Borrower; never owns effect/textures. |
 | `ForwardLitMaterial` | Forward directional-light material. | Borrower; effect and light remain caller-owned. |
 | `PbrMaterial` | Metallic/roughness PBR material with CSM/IBL inputs. | Borrower; effect provider, textures, light and IBL remain external. |
@@ -40,13 +41,16 @@ Read [rendering.md](rendering.md). See the
 | `LodInstancedMeshBatch` | Spatial culling plus distance LOD for instances. | Owner of instance buffers; conditionally owns LOD meshes, default `true`. |
 | `InstancedGltfModelBatch` | Many static placements of one `GltfModel`: chunk + instance frustum culling, one PBR draw per primitive (`PBRInstanced`) and one cascade-depth draw per primitive (`InstancedModelShadow`). Static meshes only. | Owner of its instance buffer, rasterizer state and material objects; borrows model, effects, light and IBL. |
 | `CascadedShadowMap` | Four-cascade directional shadow resources and matrices; `Update` and `Apply` allocate nothing per frame. | Owner of render targets; dispose on graphics thread. |
-| `HdrPostProcessPipeline` | HDR target, bloom, FXAA and final composition. | Owner of targets and `SpriteBatch`; borrows effect. |
-| `WaterMaterial` | Transparent animated water shader bindings. | Borrower; effect/textures are external. |
+| `HdrPostProcessPipeline` | HDR target, bloom, FXAA, colour grading (`Grading`) and final composition. | Owner of targets and `SpriteBatch`; borrows effect. |
+| `ColorGrading` | Exposure (stops), tint, saturation, contrast, lift/gamma/gain and an optional strip LUT (`CreateIdentityLut`); identity by default, validated, 0 B to change (`Nova3D.Rendering.PostProcessing`). | Owned by the pipeline; borrows `Lut` (game disposes it). |
+| `WaterMaterial` | Transparent animated water shader bindings, scene fog and `Appearance`. | Borrower; effect/textures are external. |
+| `WaterAppearance` | Shallow/deep/sky colours, wave amplitude/frequency/speed/chop, roughness and opacity; defaults are the 0.4 look; validated, 0 B to change. | Owned by `WaterMaterial`; no disposal. |
 | `WaterRenderer` | Water mesh pass with explicit transparent states. | Conditionally owns mesh, default `true`; borrows material. |
 
 Limits: CSM has exactly four cascades. Call `RenderContext.BeginFrame` once per
 rendered frame. Materials do not own effects/textures. Treat 16 pixel samplers
-as the portability limit; `PBR.fx` currently uses 11. LOD thresholds are
+as the portability limit; `PBR.fx` currently uses 11. Fog, IBL scale and water
+parameters need the refreshed game shader copies ([shaders.md](shaders.md#migration-note-for-game-owned-shader-copies)). LOD thresholds are
 ascending and below cull distance. GPU resources stay on the graphics thread.
 
 ### Transparent effects and particles

@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace Nova3D.Rendering.PostProcessing;
 
-/// <summary>HDR scene target followed by bloom, FXAA and final composition.</summary>
+/// <summary>HDR scene target followed by bloom, FXAA, optional colour grading and final composition.</summary>
 public sealed class HdrPostProcessPipeline : IDisposable
 {
     private readonly GraphicsDevice _device;
@@ -21,8 +21,34 @@ public sealed class HdrPostProcessPipeline : IDisposable
         _spriteBatch = new SpriteBatch(device);
     }
 
+    /// <summary>Technique used while <see cref="Grading"/> is identity (the 0.4 composition).</summary>
+    public const string CompositeTechnique = "CompositeFinal";
+
+    /// <summary>Technique used for a non-identity grade without a LUT.</summary>
+    public const string GradedTechnique = "CompositeGraded";
+
+    /// <summary>Technique used for a non-identity grade with a LUT.</summary>
+    public const string GradedLutTechnique = "CompositeGradedLut";
+
     public float Exposure { get; set; } = 0.95f;
     public float BloomStrength { get; set; } = 0.12f;
+
+    /// <summary>
+    /// Colour grade applied in the final composition; identity by default.
+    /// Mutate it in place (allocation free). A non-identity grade needs the
+    /// <c>PostProcess.fx</c> that declares the <c>CompositeGraded</c> techniques
+    /// (shipped with this package; older game copies lack them).
+    /// </summary>
+    public ColorGrading Grading { get; } = new();
+
+    /// <summary>Composition technique used by the last <see cref="EndScene"/>.</summary>
+    public string LastCompositeTechnique { get; private set; } = CompositeTechnique;
+
+    /// <summary>
+    /// Test hook: routes even an identity grade through the graded technique, to
+    /// prove that identity grading renders the same pixels as no grading.
+    /// </summary>
+    internal bool ForceGradedComposite { get; set; }
 
     public void BeginScene(Color clearColor)
     {
@@ -54,10 +80,24 @@ public sealed class HdrPostProcessPipeline : IDisposable
         _device.SetRenderTarget(null);
         _effect.Parameters["SourceTexelSize"].SetValue(new Vector2(1f / _hdrScene!.Width, 1f / _hdrScene.Height));
         _effect.Parameters["BloomTexture"].SetValue(_bloomA);
-        _effect.Parameters["Exposure"].SetValue(Exposure);
+        _effect.Parameters["Exposure"].SetValue(Exposure * Grading.ExposureScale);
         _effect.Parameters["BloomStrength"].SetValue(BloomStrength);
+        var technique = CompositeTechnique;
+        if (ForceGradedComposite || !Grading.IsIdentity)
+        {
+            technique = Grading.Lut is null ? GradedTechnique : GradedLutTechnique;
+            if (_effect.Techniques[technique] is null)
+            {
+                _sceneActive = false;
+                throw new InvalidOperationException(
+                    $"The post-process effect has no '{technique}' technique. Colour grading needs the PostProcess.fx " +
+                    "shipped with this Nova3D package; refresh the game's Shaders/ copy (see Docs/shaders.md).");
+            }
+            Grading.Apply(_effect);
+        }
+        LastCompositeTechnique = technique;
         DrawFullscreen(_hdrScene, new Rectangle(0, 0, _hdrScene.Width, _hdrScene.Height),
-            "CompositeFinal", statistics);
+            technique, statistics);
         _sceneActive = false;
     }
 

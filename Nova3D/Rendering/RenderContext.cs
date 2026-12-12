@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework.Graphics;
 using Nova3D.Production.Profiling;
+using Nova3D.Rendering.Atmosphere;
 
 namespace Nova3D.Rendering;
 
@@ -20,6 +21,13 @@ public sealed class RenderContext
     public RenderStatistics LastFrameStatistics { get; } = new();
     public FrameProfiler Profiler { get; } = new();
     public ulong FrameIndex { get; private set; }
+
+    /// <summary>
+    /// Scene fog bound by every Nova3D material and <c>ParticleRenderer</c> on
+    /// apply. Off by default; mutate it in place (allocation free). It persists
+    /// across frames: <see cref="BeginFrame"/> does not reset it.
+    /// </summary>
+    public SceneFog Fog { get; } = new();
 
     public void BeginFrame(Camera3D camera)
     {

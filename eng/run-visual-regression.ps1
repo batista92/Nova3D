@@ -28,7 +28,8 @@ $scenes = @(
     @{ Argument = 'Pbr'; Name = 'pbr-material-csm' },
     @{ Argument = 'Gltf'; Name = 'gltf-static-animated' },
     @{ Argument = 'GltfInstanced'; Name = 'gltf-instanced-csm' },
-    @{ Argument = 'Particles'; Name = 'particles-effects' }
+    @{ Argument = 'Particles'; Name = 'particles-effects' },
+    @{ Argument = 'Atmosphere'; Name = 'atmosphere-grading' }
 )
 
 foreach ($scene in $scenes) {
@@ -43,6 +44,14 @@ foreach ($scene in $scenes) {
     # (PARTICLE DEPTH PROBE), are drawn (PARTICLE PRESENCE), that the overlay is
     # clamped to its reduced-flashing cap (OVERLAY CAP PROBE), and that
     # simulation and drawing allocate nothing (ALLOCATION PROBE).
+    # Atmosphere captures storm fog + grade + IBL scale + rough water, then
+    # re-renders to prove: far surfaces of every shader family converge to the
+    # fog colour while near ones are untouched (FOG CONVERGENCE), height falloff
+    # (HEIGHT FOG PROBE), identity grading is pixel-equal (GRADING IDENTITY),
+    # an identity LUT stays within 2/255 (GRADING LUT), saturation 0 is grey,
+    # IBL intensity/tint scale the ambient term (IBL SCALE PROBE), water
+    # parameters change the water, unbound parameters load as defaults
+    # (ATMOSPHERE CONTRACT) and animating all of it allocates nothing.
     & dotnet run --project $benchmark -c Release --no-build -- `
         --capture $captureDirectory --scene $scene.Argument
     if ($LASTEXITCODE -ne 0) {

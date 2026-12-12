@@ -13,6 +13,7 @@ using Nova3D.Benchmarks.Validation.VisualCoverage;
 using Nova3D.Benchmarks.Validation.Performance;
 using Nova3D.Benchmarks.Validation.Instancing;
 using Nova3D.Benchmarks.Validation.Particles;
+using Nova3D.Benchmarks.Validation.Atmosphere;
 using System.Diagnostics;
 
 namespace Nova3D.Benchmarks;
@@ -23,7 +24,8 @@ public enum VisualBenchmarkScene
     Pbr,
     Gltf,
     GltfInstanced,
-    Particles
+    Particles,
+    Atmosphere
 }
 
 public sealed class Nova3DBenchmarkGame : Game
@@ -40,6 +42,7 @@ public sealed class Nova3DBenchmarkGame : Game
     private readonly string? _instancingReportPath;
     private ParticleVisualScene? _particleScene;
     private ParticleBenchmark? _particleBenchmark;
+    private AtmosphereVisualScene? _atmosphereScene;
     private readonly string? _particleReportPath;
     private ResourceLibrary? _resources;
     private ShaderLibrary? _shaders;
@@ -77,6 +80,7 @@ public sealed class Nova3DBenchmarkGame : Game
                     VisualBenchmarkScene.Gltf => "gltf-static-animated",
                     VisualBenchmarkScene.GltfInstanced => "gltf-instanced-csm",
                     VisualBenchmarkScene.Particles => "particles-effects",
+                    VisualBenchmarkScene.Atmosphere => "atmosphere-grading",
                     _ => throw new ArgumentOutOfRangeException(nameof(captureScene))
                 },
                 1280,
@@ -233,6 +237,18 @@ public sealed class Nova3DBenchmarkGame : Game
                     _shaders.Get("post-process"),
                     _shaders.Get("particles"));
                 break;
+            case VisualBenchmarkScene.Atmosphere:
+                _atmosphereScene = new AtmosphereVisualScene(
+                    GraphicsDevice,
+                    _shaders.Get("pbr"),
+                    _shaders.Get("shadow-depth"),
+                    _shaders.Get("instanced-shadow"),
+                    _shaders.Get("large-terrain"),
+                    _shaders.Get("vegetation"),
+                    _shaders.Get("water"),
+                    _shaders.Get("post-process"),
+                    _shaders.Get("particles"));
+                break;
             default:
                 throw new ArgumentOutOfRangeException();
         }
@@ -256,6 +272,7 @@ public sealed class Nova3DBenchmarkGame : Game
             _gltfScene?.Update(gameTime);
             _instancedScene?.Update();
             _particleScene?.Update();
+            _atmosphereScene?.Update();
             base.Update(gameTime);
             return;
         }
@@ -294,6 +311,7 @@ public sealed class Nova3DBenchmarkGame : Game
         _gltfScene?.Draw();
         _instancedScene?.Draw();
         _particleScene?.Draw();
+        _atmosphereScene?.Draw();
         if (_particleBenchmark is not null)
         {
             _particleBenchmark.Draw();
@@ -335,6 +353,8 @@ public sealed class Nova3DBenchmarkGame : Game
                 AssertInstancedScene(captureResult);
             if (_particleScene is not null)
                 AssertParticleScene(captureResult);
+            if (_atmosphereScene is not null)
+                AssertAtmosphereScene(captureResult);
             Exit();
         }
         if (_performance is not null && _scene is not null)
@@ -491,6 +511,197 @@ public sealed class Nova3DBenchmarkGame : Game
         }
     }
 
+    /// <summary>
+    /// The atmosphere capture asserts, by re-rendering the same state with other
+    /// settings: fog leaves near surfaces untouched and drives far surfaces of
+    /// every shader family to the background fog colour (which they visibly differ
+    /// from without fog); height falloff thins fog with altitude; an identity grade
+    /// through the graded technique renders the same pixels as no grade, an identity
+    /// LUT stays within 2/255 and zero saturation is grey; IBL intensity and tint
+    /// scale the ambient light; storm water parameters change the water; the IBL
+    /// contract holds; and animating all of it allocates nothing.
+    /// </summary>
+    private void AssertAtmosphereScene(VisualCaptureResult captureResult)
+    {
+        AtmosphereVisualScene scene = _atmosphereScene!;
+        int width = captureResult.Metadata.Width;
+        int height = captureResult.Metadata.Height;
+        Viewport viewport = GraphicsDevice.Viewport;
+        bool passed = true;
+
+        Color[] Render(Action configure)
+        {
+            scene.ApplyNeutral();
+            configure();
+            GraphicsDevice.Clear(new Color(18, 22, 30));
+            scene.Render();
+            Color[] pixels = new Color[width * height];
+            GraphicsDevice.GetBackBufferData(pixels);
+            return pixels;
+        }
+        Vector3 Mean(Color[] pixels, Vector2 point, int radius = 1) =>
+            AtmosphereProbes.Mean(pixels, width, height, point, radius);
+
+        // 1. Fog convergence on every shader family, linear fog 120 -> 400 units.
+        Color[] off = Render(() => { });
+        Color[] fogged = Render(() => scene.Fog.SetLinear(AtmosphereVisualScene.FogColor,
+            AtmosphereVisualScene.ProbeFogStart, AtmosphereVisualScene.ProbeFogEnd));
+        var skyPoint = new Vector2(width * 0.5f, 10f);
+        Vector3 skyOff = Mean(off, skyPoint);
+        Vector3 skyFog = Mean(fogged, skyPoint);
+        var details = new List<string>();
+        bool fogPassed = true;
+        foreach (FogProbeTarget target in AtmosphereVisualScene.Targets)
+        {
+            (Vector2 near, bool nearVisible) = scene.Project(target.Near, viewport);
+            (Vector2 far, bool farVisible) = scene.Project(target.Far, viewport);
+            float nearDelta = AtmosphereProbes.MaxChannelDelta(Mean(off, near), Mean(fogged, near));
+            float farToSky = AtmosphereProbes.MaxChannelDelta(Mean(fogged, far), skyFog);
+            float farContrast = AtmosphereProbes.MaxChannelDelta(Mean(off, far), skyOff);
+            bool ok = nearVisible && farVisible && nearDelta <= 1f && farToSky <= 3f && farContrast >= 12f;
+            fogPassed &= ok;
+            details.Add($"{target.Family} near {nearDelta:F1} far->fog {farToSky:F1} (no fog {farContrast:F0})" +
+                        (ok ? "" : $" FAIL at ({near.X:F0},{near.Y:F0})/({far.X:F0},{far.Y:F0})"));
+        }
+        Report(fogPassed, $"FOG CONVERGENCE {(fogPassed ? "PASS" : "FAIL")} | near max delta <= 1, far within 3/255 of fog " +
+            $"background, far visible without fog (>= 12) | {string.Join(" | ", details)}");
+        passed &= fogPassed;
+
+        // 2. Height falloff: the far pillar is less fogged at its top than at its base.
+        Color[] heightFog = Render(() =>
+        {
+            scene.Fog.SetExponential(AtmosphereVisualScene.FogColor, 0.006f);
+            scene.Fog.SetHeight(0f, 0.03f);
+        });
+        (Vector2 low, _) = scene.Project(AtmosphereVisualScene.HeightProbeLow, viewport);
+        (Vector2 high, _) = scene.Project(AtmosphereVisualScene.HeightProbeHigh, viewport);
+        Vector3 skyHeight = Mean(heightFog, skyPoint);
+        float lowToFog = AtmosphereProbes.MaxChannelDelta(Mean(heightFog, low), skyHeight);
+        float highToFog = AtmosphereProbes.MaxChannelDelta(Mean(heightFog, high), skyHeight);
+        var cpuFog = new Nova3D.Rendering.Atmosphere.SceneFog();
+        cpuFog.SetExponential(AtmosphereVisualScene.FogColor, 0.006f);
+        cpuFog.SetHeight(0f, 0.03f);
+        float cpuLow = cpuFog.Evaluate(scene.CameraPosition, AtmosphereVisualScene.HeightProbeLow);
+        float cpuHigh = cpuFog.Evaluate(scene.CameraPosition, AtmosphereVisualScene.HeightProbeHigh);
+        bool heightPassed = highToFog >= lowToFog + 10f && cpuHigh < cpuLow;
+        Report(heightPassed, $"HEIGHT FOG PROBE {(heightPassed ? "PASS" : "FAIL")} | distance to fog colour: base {lowToFog:F1}, " +
+            $"top {highToFog:F1} (min +10) | CPU fog factor base {cpuLow:F3}, top {cpuHigh:F3}");
+        passed &= heightPassed;
+
+        // 3. Grading: identity through the graded technique is pixel-equal to no grade.
+        void Storm()
+        {
+            scene.ApplyStormLook();
+            scene.Post.Grading.Reset();
+        }
+        Color[] ungraded = Render(Storm);
+        Color[] identityGraded = Render(() => { Storm(); scene.Post.ForceGradedComposite = true; });
+        string forcedTechnique = scene.Post.LastCompositeTechnique;
+        var identity = AtmosphereProbes.Compare(ungraded, identityGraded, 0);
+        bool identityPassed = identity.Changed == 0 && forcedTechnique == Nova3D.Rendering.PostProcessing.HdrPostProcessPipeline.GradedTechnique;
+        Report(identityPassed, $"GRADING IDENTITY PROBE {(identityPassed ? "PASS" : "FAIL")} | {forcedTechnique} vs CompositeFinal: " +
+            $"{identity.Changed} pixels differ, max {identity.Maximum}");
+        passed &= identityPassed;
+
+        Color[] lutGraded = Render(() => { Storm(); scene.Post.Grading.Lut = scene.IdentityLut; });
+        var lut = AtmosphereProbes.Compare(ungraded, lutGraded, 2);
+        bool lutPassed = lut.Changed == 0 && scene.Post.LastCompositeTechnique == Nova3D.Rendering.PostProcessing.HdrPostProcessPipeline.GradedLutTechnique;
+        Report(lutPassed, $"GRADING LUT PROBE {(lutPassed ? "PASS" : "FAIL")} | identity 16^3 LUT: {lut.Changed} pixels beyond 2/255, " +
+            $"max {lut.Maximum}, mean {lut.Mean:F3}");
+        passed &= lutPassed;
+
+        Color[] grey = Render(() => { Storm(); scene.Post.Grading.Saturation = 0f; });
+        int chroma = AtmosphereProbes.MaxChroma(grey);
+        int stormChroma = AtmosphereProbes.MaxChroma(ungraded);
+        bool greyPassed = chroma <= 1 && stormChroma >= 20;
+        Report(greyPassed, $"GRADING SATURATION PROBE {(greyPassed ? "PASS" : "FAIL")} | saturation 0: max |R-G|,|G-B| {chroma} " +
+            $"(max 1), ungraded {stormChroma}");
+        passed &= greyPassed;
+
+        // 4. IBL intensity and tint scale the ambient light (fog off, identity grade).
+        (Vector2 pillar, _) = scene.Project(AtmosphereVisualScene.Targets[0].Near, viewport);
+        Vector3 IblMean(float intensity, Vector3 tint) => Mean(Render(() =>
+        {
+            scene.Ibl.Intensity = intensity;
+            scene.Ibl.Tint = tint;
+        }), pillar, 4);
+        Vector3 ibl0 = IblMean(0f, Vector3.One);
+        Vector3 ibl1 = IblMean(1f, Vector3.One);
+        Vector3 ibl3 = IblMean(3f, Vector3.One);
+        Vector3 iblRed = IblMean(3f, new Vector3(1f, 0f, 0f));
+        float l0 = AtmosphereProbes.Luma(ibl0), l1 = AtmosphereProbes.Luma(ibl1), l3 = AtmosphereProbes.Luma(ibl3);
+        bool iblPassed = l1 >= l0 + 3f && l3 >= l1 + 3f && iblRed.Y < ibl3.Y - 3f && iblRed.Z < ibl3.Z - 3f &&
+                         Math.Abs(iblRed.X - ibl3.X) < Math.Abs(iblRed.Y - ibl3.Y);
+        Report(iblPassed, $"IBL SCALE PROBE {(iblPassed ? "PASS" : "FAIL")} | pillar luma at intensity 0/1/3: {l0:F1}/{l1:F1}/{l3:F1}" +
+            $" | red tint x3 RGB ({iblRed.X:F0},{iblRed.Y:F0},{iblRed.Z:F0}) vs white ({ibl3.X:F0},{ibl3.Y:F0},{ibl3.Z:F0})");
+        passed &= iblPassed;
+
+        // 5. Storm water parameters change the water.
+        (Vector2 water, _) = scene.Project(AtmosphereVisualScene.Targets[4].Near, viewport);
+        Vector3 waterDefault = Mean(off, water, 6);
+        Vector3 waterStorm = Mean(Render(() =>
+        {
+            scene.ApplyStormLook();
+            scene.Fog.Reset();
+            scene.Post.Grading.Reset();
+            scene.Ibl.Intensity = 1f;
+            scene.Ibl.Tint = Vector3.One;
+        }), water, 6);
+        float waterDelta = AtmosphereProbes.MaxChannelDelta(waterDefault, waterStorm);
+        bool waterPassed = waterDelta >= 8f;
+        Report(waterPassed, $"WATER PARAMETER PROBE {(waterPassed ? "PASS" : "FAIL")} | storm vs default water mean delta {waterDelta:F1} (min 8)");
+        passed &= waterPassed;
+
+        // 6. IBL contract: ownership, validation, defaults and shader initialisers.
+        var contract = new List<string>();
+        void Check(bool condition, string name) { if (!condition) contract.Add(name); }
+        void Throws(Action action, string name)
+        {
+            try { action(); contract.Add(name + " did not throw"); }
+            catch (ArgumentException) { }
+        }
+        Check(scene.Ibl.OwnsTextures, "factory IBL owns textures");
+        using (var borrowed = new Nova3D.Rendering.Lighting.ImageBasedLighting(scene.Ibl.EnvironmentMap, scene.Ibl.IrradianceMap,
+                   scene.Ibl.PrefilteredMap, scene.Ibl.BrdfLut, scene.Ibl.PrefilteredMipCount))
+        {
+            Check(!borrowed.OwnsTextures && borrowed.Intensity == 1f && borrowed.Tint == Vector3.One, "borrowed defaults");
+        }
+        Check(!scene.Ibl.EnvironmentMap.IsDisposed, "borrowed dispose kept textures");
+        var uniform = Nova3D.Rendering.Lighting.ImageBasedLighting.CreateUniform(GraphicsDevice, new Vector3(0.4f), 4);
+        Check(uniform.PrefilteredMipCount == 3, "uniform mip count");
+        uniform.Dispose();
+        Check(uniform.EnvironmentMap.IsDisposed && uniform.IrradianceMap.IsDisposed && uniform.PrefilteredMap.IsDisposed &&
+              uniform.BrdfLut.IsDisposed, "factory dispose releases textures");
+        Throws(() => scene.Ibl.Intensity = -0.1f, "negative intensity");
+        Throws(() => scene.Ibl.Intensity = float.NaN, "NaN intensity");
+        Throws(() => scene.Ibl.Tint = new Vector3(1f, -1f, 1f), "negative tint");
+        Throws(() => Nova3D.Rendering.Lighting.ImageBasedLighting.CreateGradient(GraphicsDevice, Vector3.One, Vector3.One,
+            new Vector3(float.PositiveInfinity), 8), "infinite ground");
+        Throws(() => Nova3D.Rendering.Lighting.ImageBasedLighting.CreateGradient(GraphicsDevice, Vector3.One, Vector3.One,
+            Vector3.One, 12), "non power of two size");
+        Throws(() => scene.Post.Grading.Lut = scene.Ibl.BrdfLut, "non-strip LUT");
+        Check(scene.UnboundParameterMissing is null, $"parameter {scene.UnboundParameterMissing} missing");
+        Check(scene.UnboundParameterMaxAbs == 0f, $"unbound parameter value {scene.UnboundParameterMaxAbs} (expected 0 = default)");
+        bool contractPassed = contract.Count == 0;
+        Report(contractPassed, $"ATMOSPHERE CONTRACT {(contractPassed ? "PASS" : "FAIL")} | IBL ownership, validation, " +
+            $"unbound fog/IBL-scale/water parameters load as 0 = default{(contractPassed ? "" : " | " + string.Join(", ", contract))}");
+        passed &= contractPassed;
+
+        // 7. Animating fog, grade, IBL scale and water every frame allocates nothing.
+        bool allocationFree = scene.AllocationSamples > 0 && scene.MaxAllocation == 0;
+        Report(allocationFree, $"ALLOCATION PROBE {(allocationFree ? "PASS" : "FAIL")} | frames {scene.AllocationSamples} | " +
+            $"parameter changes + shadows + PBR/instanced/terrain/vegetation/water/particles + graded post max {scene.MaxAllocation} B ({scene.AllocationBreakdown})");
+        passed &= allocationFree;
+        if (!passed)
+            ExitCode = 4;
+
+        void Report(bool ok, string message)
+        {
+            Console.WriteLine(message);
+            _logger.Log(ok ? LogLevel.Information : LogLevel.Error, "Capture", message);
+        }
+    }
+
     /// <summary>Process exit code: nonzero when a capture assertion failed.</summary>
     public int ExitCode { get; private set; }
 
@@ -514,6 +725,8 @@ public sealed class Nova3DBenchmarkGame : Game
         _particleScene = null;
         _particleBenchmark?.Dispose();
         _particleBenchmark = null;
+        _atmosphereScene?.Dispose();
+        _atmosphereScene = null;
         _shaders?.Clear();
         _shaders = null;
         _resources?.Clear();

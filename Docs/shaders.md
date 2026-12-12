@@ -50,10 +50,68 @@ MojoShader flattens branches and selects, so the unused side must never produce
 NaN or Inf (clamp before `rsqrt` and divisions); and it prints GLSL constants
 with six decimals, so an epsilon below `0.000001` silently becomes zero.
 
+Scene fog, IBL scale and water parameters add **zero samplers**. Colour grading
+adds one (`GradeLut`) used only by the `CompositeGradedLut` technique of
+`PostProcess.fx`, which then declares three (scene, bloom, LUT). The fog factor
+of `Particles.fx` travels in one new interpolator (`TEXCOORD1`, `float4`).
+
 The four terrain layers already consume eight samplers because every layer has
 an albedo-height and a normal-AO-roughness texture. Do not add a fifth terrain
 layer without redesigning the texture representation and validating every
 target backend.
+
+## Atmosphere parameters (fog, IBL scale, grading, water)
+
+MonoGame ignores HLSL initialisers: an effect parameter that C# never sets
+reads 0 (verified on DesktopGL for `float3 X = float3(1,1,1);`). New parameters
+are therefore encoded so that 0 is the default and, where the default must be
+exact, the shader adds 0 or multiplies by exactly 1:
+
+| Shader | Parameter | Meaning at 0 |
+|---|---|---|
+| PBR, Terrain, LargeTerrain, Vegetation, Water, Particles | `FogColor` (float3), `FogParameters` (mode, density, start, end), `FogHeight` (base, falloff, max opacity) | mode 0 = fog off |
+| Particles | `FogAdditive` | 1 for additive batches: fade to black |
+| PBR, Terrain | `EnvironmentScaleDelta` (float3) | ambient x (1 + 0) |
+| Water | `ShallowColorDelta`, `DeepColorDelta`, `SkyColorDelta` (float3) | 0.4 colours |
+| Water | `WaveDelta` (amplitude - 1, frequency - 1, speed - 1, chop) | 0.4 waves |
+| Water | `WaterSurface` (rough exponent, rough intensity, blend, opacity - 0.82) | blend 0 keeps `pow(nh, 96) * 1.8` |
+| PostProcess | `GradeTint`, `GradeSaturationContrast` (s - 1, c - 1), `GradeLift`, `GradeGain`, `GradeGammaExponent` (1/g - 1), `GradeLut`, `GradeLutParameters` | used only by the graded techniques, always bound |
+
+The fog function `SceneFogFactor(worldPosition)` is duplicated in each shader
+and mirrors `SceneFog.Evaluate`; change both together. Fog is blended after
+tone mapping and before the gamma encode, and gated off in PBR debug views.
+
+DirectX profiles: `PostProcess.fx` graded techniques and the `Water.fx` pixel
+shader use `ps_4_0` (the water shader already exceeded `ps_4_0_level_9_1` in
+0.4). `Terrain.fx`, `LargeTerrain.fx` and `Vegetation.fx` still do not compile
+for DirectX (`texlod` on level_9_1), unchanged from 0.4; DesktopGL is the
+supported backend for them.
+
+### Migration note for game-owned shader copies
+
+A generated game owns its `Shaders/` copies, so updating the package does not
+change them. Old copies keep working: every new binding is null-conditional,
+so fog, IBL `Intensity`/`Tint` and `WaterMaterial.Appearance` simply have no
+effect, and `HdrPostProcessPipeline` keeps `CompositeFinal` while the grade is
+identity. A non-identity grade throws `InvalidOperationException` naming the
+missing `CompositeGraded` technique. To adopt the features:
+
+1. Copy `PBR.fx`, `Terrain.fx`, `LargeTerrain.fx`, `Vegetation.fx`,
+   `Water.fx`, `Particles.fx` and `PostProcess.fx` from the package
+   `contentFiles/any/any/Shaders/` (or a fresh template) over the game's
+   copies. If the game edited `PBR.fx`, `Terrain.fx`, `LargeTerrain.fx` or
+   `Vegetation.fx`, merge instead: add the three fog parameters and
+   `SceneFogFactor`, then
+   `color = lerp(color, FogColor, SceneFogFactor(worldPosition));` after tone
+   mapping and before the gamma encode; in PBR and Terrain multiply the ambient
+   term by `(1.0 + EnvironmentScaleDelta)`. `Water.fx`, `Particles.fx` and
+   `PostProcess.fx` changed structurally (new parameters, an interpolator, new
+   techniques): take the new files and re-apply game edits on top.
+2. Rebuild content. With fog off and an identity grade the defaults render the
+   same pixels as 0.4 (the five existing visual baselines are unchanged).
+3. Remove game-side stand-ins: haze veils (use `RenderContext.Fog`), per-frame
+   IBL cube re-fills (use `Intensity`/`Tint`), water tint quads and a sped-up
+   water clock (use `WaterMaterial.Appearance`).
 
 ## Parameter contracts
 

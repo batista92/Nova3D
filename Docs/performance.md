@@ -121,6 +121,7 @@ Run the complete controlled-GPU suite with:
 | `gltf-static-animated` | generated GLB import, static PBR draw, skinned animation and static/skinned shadow techniques |
 | `gltf-instanced-csm` | `SceneModelBatchSet` and `InstancedGltfModelBatch`: 25 two-node GLB placements from a scene document (non-uniform node and placement scale, double-sided roof) through `PBRInstanced` and `InstancedModelShadow` with four real CSM cascades |
 | `particles-effects` | `ParticleRenderer`, `TransparentPass` and `ScreenOverlay`: additive fire and spark-streak bursts, premultiplied atlas smoke, a moving missile trail and camera-following rain over a lit, CSM-shadowed floor, a translucent panel and a capped red tint; fixed seeds and fixed steps |
+| `atmosphere-grading` | `SceneFog`, `ColorGrading`, `ImageBasedLighting.CreateGradient` with runtime intensity/tint and `WaterAppearance`: a storm look (exponential height fog, cool desaturated grade, dimmed blue ambient, rough dark water) over near and far PBR, `PBRInstanced`, LargeTerrain, Vegetation, Water and particle objects; fixed seeds and fixed steps |
 
 Beyond its baseline, the `gltf-instanced-csm` capture exits with code 4 when any
 of three probes fails: the shadow-presence probe on ground shadowed by an
@@ -139,6 +140,24 @@ particle draws; measured 6.6% and 1,630 particles), `OVERLAY CAP PROBE` (a 0.6
 tint request capped at 0.2 matches the expected blend within 3/255 on 99.5% of
 pixels; measured 100%) and `ALLOCATION PROBE` (0 B over 32 frames of
 simulation and drawing).
+
+The `atmosphere-grading` capture re-renders the scene and exits with code 4
+when a probe fails: `FOG CONVERGENCE` (linear fog 120 -> 400: for each of PBR,
+PBRInstanced, LargeTerrain, Vegetation, Water and particles, the near object
+changes by at most 1/255, the far object lands within 3/255 of the fog
+background and differs by at least 12/255 without fog; measured near 0, far
+1.0, no-fog contrast 29-176), `HEIGHT FOG PROBE` (the top of a far pillar is at
+least 10/255 further from the fog colour than its base; measured 3.3 vs 24.0,
+CPU factor 0.927 vs 0.591), `GRADING IDENTITY PROBE` (identity grade through
+`CompositeGraded` versus `CompositeFinal`: 0 pixels differ), `GRADING LUT
+PROBE` (identity 16^3 LUT: 0 pixels beyond 2/255; measured max 1),
+`GRADING SATURATION PROBE` (saturation 0 leaves max chroma <= 1),
+`IBL SCALE PROBE` (pillar luma 85.6 / 125.9 / 163.6 at intensity 0 / 1 / 3 and
+a red tint keeps only red), `WATER PARAMETER PROBE` (storm water differs from
+default by >= 8/255; measured 23.1), `ATMOSPHERE CONTRACT` (IBL ownership and
+dispose, validation, unbound new parameters load as 0 = default) and
+`ALLOCATION PROBE` (0 B per frame over 32 frames while animating fog, grade,
+IBL scale and water, broken down by pass).
 
 The GLB probe creates its tiny fixtures at runtime, then removes them after GPU
 resources are disposed. This avoids an external download or an asset-license

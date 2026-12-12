@@ -21,6 +21,17 @@ float2 AtlasGrid = float2(1, 1);
 // 1 when the texture color is already multiplied by its alpha.
 float TexturePremultiplied = 0;
 
+// Scene fog (Nova3D.Rendering.Atmosphere.SceneFog, bound by ParticleRenderer),
+// evaluated once per particle centre. FogParameters: mode (0 off, 1 linear,
+// 2 exponential, 3 exponential squared), density, linear start, linear end.
+// FogHeight: base height, height falloff, max opacity. Unbound (zero) means
+// off, and mode 0 returns exactly 0. FogAdditive is 1 for additive batches:
+// they fade out with fog; premultiplied batches turn towards the fog colour.
+float3 FogColor;
+float4 FogParameters;
+float3 FogHeight;
+float FogAdditive;
+
 texture ParticleTexture;
 sampler2D ParticleSampler = sampler_state
 {
@@ -44,7 +55,30 @@ struct VSOut
     float4 Position : SV_POSITION;
     float4 Color : COLOR0;
     float2 TexCoord : TEXCOORD0;
+    // rgb: display-space colour a fully fogged particle takes (0 for additive), a: fog factor.
+    float4 Fog : TEXCOORD1;
 };
+
+// Same expression in every Nova3D forward shader and in SceneFog.Evaluate.
+// MojoShader flattens selects, so both sides of each one stay finite.
+float SceneFogFactor(float3 worldPosition)
+{
+    float distanceToCamera = length(worldPosition - CameraPosition);
+    float h0 = max(CameraPosition.y - FogHeight.x, 0.0);
+    float h1 = max(worldPosition.y - FogHeight.x, 0.0);
+    float e0 = exp(-min(FogHeight.y * h0, 80.0));
+    float e1 = exp(-min(FogHeight.y * h1, 80.0));
+    float dh = FogHeight.y * (h1 - h0);
+    float safeDh = abs(dh) > 0.0001 ? dh : 0.0001;
+    float heightScale = abs(dh) > 0.0001 ? (e0 - e1) / safeDh : e0;
+    float opticalDepth = min(FogParameters.y * distanceToCamera * heightScale, 80.0);
+    float linearFog = saturate((distanceToCamera - FogParameters.z) /
+                               max(FogParameters.w - FogParameters.z, 0.0001)) * heightScale;
+    float exponentialFog = 1.0 - exp(-opticalDepth);
+    float squaredFog = 1.0 - exp(-opticalDepth * opticalDepth);
+    float fog = FogParameters.x < 1.5 ? linearFog : FogParameters.x < 2.5 ? exponentialFog : squaredFog;
+    return FogParameters.x < 0.5 ? 0.0 : saturate(fog) * FogHeight.z;
+}
 
 VSOut VSParticles(VSIn input)
 {
@@ -85,6 +119,8 @@ VSOut VSParticles(VSIn input)
     float column = input.Shape.w - row * AtlasGrid.x;
     output.TexCoord = (uv + float2(column, row)) / AtlasGrid;
     output.Color = input.Color;
+    float3 fogDisplay = pow(max(FogColor, 0.000001), 1.0 / 2.2) * (1.0 - FogAdditive);
+    output.Fog = float4(fogDisplay, SceneFogFactor(input.Center));
     return output;
 }
 
@@ -93,7 +129,9 @@ float4 PSParticles(VSOut input) : COLOR0
     float4 texel = tex2D(ParticleSampler, input.TexCoord);
     float3 rgb = lerp(texel.rgb * texel.a, texel.rgb, TexturePremultiplied);
     float alpha = texel.a * input.Color.a;
-    return float4(rgb * input.Color.rgb * input.Color.a, alpha);
+    float3 premultiplied = rgb * input.Color.rgb * input.Color.a;
+    // Premultiplied output: fog replaces colour but keeps coverage (alpha).
+    return float4(lerp(premultiplied, input.Fog.rgb * alpha, input.Fog.a), alpha);
 }
 
 technique Particles
