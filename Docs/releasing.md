@@ -1,5 +1,7 @@
 # Releasing Nova3D
 
+For the next release, 0.5.0, use the [0.5.0 release checklist](RELEASE_0.5.0.md)
+and [compatibility-0.5.md](compatibility-0.5.md).
 For the 0.4 source/GitHub releases, use the [0.4.1 release checklist](RELEASE_0.4.1.md)
 (patch) or the [0.4.0 release checklist](RELEASE_0.4.0.md), and the
 [compatibility guide](compatibility-0.4.md). The 0.3 record is
