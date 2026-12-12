@@ -260,16 +260,18 @@ by `ContentManager`.
 
 | Type | Purpose | Ownership / lifetime |
 |---|---|---|
-| `AudioSystem` | Coordinates buses, music, SFX pools and focus lifecycle. | Owner of pools/instances and exclusive MediaPlayer session; borrows audio assets. |
+| `AudioSystem` | Coordinates buses, music, SFX pools, crossfade players, focus lifecycle and `WarmUp`. | Owner of pools, crossfade players, their instances and the exclusive MediaPlayer session; borrows audio assets. |
 | `AudioMixer` | Owns Master, Music, SFX and custom bus hierarchy. | System/game-owned CPU state; no disposal. |
-| `AudioBus` | Volume, mute, parent gain and linear fade. | Mixer-owned CPU state; no disposal. |
-| `MusicChannel` | Loop/fade/pause control over global MonoGame MediaPlayer. | AudioSystem-owned; borrows `Song`. |
-| `SoundEffectPool` | Fixed-capacity reusable native voice pool with 2D/3D playback. | Owner of created `SoundEffectInstance`s; borrows `SoundEffect` and bus. |
+| `AudioBus` | Volume, mute, parent gain, linear fade and pause group (`Pause`, `Resume`, `IsEffectivelyPaused`). | Mixer-owned CPU state; no disposal. |
+| `MusicChannel` | Loop/fade/pause control over global MonoGame MediaPlayer; no crossfade or bus pause. | AudioSystem-owned; borrows `Song`. |
+| `CrossfadeMusicPlayer` | Two-deck `SoundEffect` music with equal-power crossfade, restart, pause/resume and bus pause; `EqualPowerGains` curve. | AudioSystem-owned (`CreateCrossfadeMusic`); owns its instances; borrows tracks. |
+| `SoundEffectPool` | Fixed-capacity reusable native voice pool with 2D/3D playback, `PlayVoice` handles and `WarmUp`. | Owner of created `SoundEffectInstance`s; borrows `SoundEffect` and bus. |
+| `SoundVoice` | Generation-checked handle: `SetVolume`/`SetPitch`/`SetPan`/`Stop` on a playing voice; stale handles are no-ops. | Readonly struct; owns nothing. |
 | `SoundPlaybackOptions` | Volume, pitch, pan and loop request. | Value type. |
 | `AudioPoolOverflowPolicy` | Reject or steal-oldest behavior at capacity. | Enum. |
 
-Only one `AudioSystem` may control music because `MediaPlayer` is global.
-Gameplay owns sound-event meaning and persistence.
+Only one `AudioSystem` may control `MusicChannel` because `MediaPlayer` is
+global. Gameplay owns sound-event meaning, pause policy and persistence.
 
 ### Persistence
 

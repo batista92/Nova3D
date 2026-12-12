@@ -49,7 +49,60 @@ using (var system = new AudioSystem())
     system.SetActive(true);
 }
 
-Console.WriteLine($"Audio contracts PASS | buses {mixer.Buses.Count} | allocations/update {allocated}");
+// F21 pause groups: flags follow the bus hierarchy; sibling buses are unaffected.
+var pauseMixer = new AudioMixer();
+var gameplay = pauseMixer.CreateBus("Gameplay", pauseMixer.Sfx);
+var rain = pauseMixer.CreateBus("Rain", gameplay);
+var menu = pauseMixer.CreateBus("Menu", pauseMixer.Sfx);
+gameplay.Pause();
+Require(gameplay.IsPaused && gameplay.IsEffectivelyPaused, "paused bus reports pause");
+Require(!rain.IsPaused && rain.IsEffectivelyPaused, "child bus inherits parent pause");
+Require(!menu.IsEffectivelyPaused && !pauseMixer.Sfx.IsEffectivelyPaused, "sibling and parent buses keep playing");
+gameplay.Pause();
+rain.Pause();
+gameplay.Resume();
+Require(rain.IsEffectivelyPaused, "child's own pause survives parent resume");
+rain.Resume();
+Require(!rain.IsEffectivelyPaused && !gameplay.IsPaused, "resume clears pause");
+
+// F22 equal-power crossfade curve (pure math, no device).
+CrossfadeMusicPlayer.EqualPowerGains(0f, out float out0, out float in0);
+CrossfadeMusicPlayer.EqualPowerGains(1f, out float out1, out float in1);
+Require(out0 == 1f && in0 == 0f && out1 == 0f && in1 == 1f, "crossfade endpoints are exact");
+CrossfadeMusicPlayer.EqualPowerGains(0.5f, out float outHalf, out float inHalf);
+Require(Near(outHalf, MathF.Sqrt(0.5f)) && Near(inHalf, MathF.Sqrt(0.5f)),
+    "crossfade midpoint is -3 dB on both tracks");
+float previousOut = 1f, previousIn = 0f;
+for (int step = 0; step <= 100; step++)
+{
+    CrossfadeMusicPlayer.EqualPowerGains(step / 100f, out float o, out float i);
+    Require(MathF.Abs((o * o) + (i * i) - 1f) < 1e-6f, $"crossfade power is constant at {step}%");
+    Require(o <= previousOut && i >= previousIn, $"crossfade gains are monotonic at {step}%");
+    previousOut = o;
+    previousIn = i;
+}
+CrossfadeMusicPlayer.EqualPowerGains(-2f, out float outLow, out _);
+CrossfadeMusicPlayer.EqualPowerGains(7f, out _, out float inHigh);
+Require(outLow == 1f && inHigh == 1f, "crossfade progress is clamped");
+Expect<ArgumentOutOfRangeException>(
+    () => CrossfadeMusicPlayer.EqualPowerGains(float.NaN, out _, out _), "non-finite crossfade progress");
+Require(default(SoundVoice).IsValid == false && default(SoundVoice).Stop() == false &&
+    default(SoundVoice).SetVolume(0.5f) == false, "default voice handle is a stale no-op");
+
+before = GC.GetAllocatedBytesForCurrentThread();
+for (int index = 0; index < 10000; index++)
+{
+    CrossfadeMusicPlayer.EqualPowerGains(index / 10000f, out _, out _);
+    if ((index & 63) == 0) gameplay.Pause();
+    if ((index & 63) == 32) gameplay.Resume();
+    pauseMixer.Update(1f / 60f);
+}
+long pureAllocated = GC.GetAllocatedBytesForCurrentThread() - before;
+Require(pureAllocated == 0, $"pause/crossfade math allocated {pureAllocated} bytes");
+
+string deviceSummary = DeviceAudioContracts.Run();
+
+Console.WriteLine($"Audio contracts PASS | buses {mixer.Buses.Count} | allocations/update {allocated} | {deviceSummary}");
 
 static bool Near(float left, float right) => MathF.Abs(left - right) < 0.00001f;
 

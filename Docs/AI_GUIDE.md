@@ -237,12 +237,19 @@ general engine conventions or speculative abstractions.
 - Preserve MonoGame `SoundEffect`, `SoundEffectInstance`, `Song`,
   `AudioListener`, `AudioEmitter` and `MediaPlayer` in public game code.
 - Use `AudioSystem` only for reusable behavior: hierarchical buses, fades,
-  bounded voice pools, 3D updates and focus lifecycle.
+  bus pause groups, bounded voice pools with `SoundVoice` handles, crossfade
+  music decks, 3D updates, warm-up and focus lifecycle.
 - ContentManager owns loaded audio assets. `AudioSystem` owns only instances
-  created by its pools and its exclusive global MediaPlayer session.
-- Keep one music owner per process because `MediaPlayer` is global.
+  created by its pools and crossfade players, and its exclusive global
+  MediaPlayer session.
+- Keep one music owner per process because `MediaPlayer` is global; do not
+  drive `MusicChannel` and a `CrossfadeMusicPlayer` at the same time.
 - Do not load audio or grow voice collections in `Update`; choose fixed pool
-  capacities and an explicit reject/steal policy.
+  capacities and an explicit reject/steal policy, `Prepare` music tracks and
+  call `AudioSystem.WarmUp` at load.
+- Change a playing voice through its `SoundVoice`, never by writing the pooled
+  instance's `Volume`. Nova3D pauses and resumes only what it paused (bus,
+  focus, explicit music pause) and resumes when no reason remains.
 - Gameplay owns which sounds play and when. Nova3D must not infer events,
   music states or pause rules from scenes.
 

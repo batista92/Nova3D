@@ -16,9 +16,19 @@ public readonly record struct SoundPlaybackOptions(
     internal void Validate()
     {
         AudioBus.ValidateVolume(Volume, nameof(Volume));
-        if (!float.IsFinite(Pitch) || Pitch < -1f || Pitch > 1f)
-            throw new ArgumentOutOfRangeException(nameof(Pitch), "Pitch must be between -1 and 1.");
-        if (!float.IsFinite(Pan) || Pan < -1f || Pan > 1f)
-            throw new ArgumentOutOfRangeException(nameof(Pan), "Pan must be between -1 and 1.");
+        ValidatePitch(Pitch, nameof(Pitch));
+        ValidatePan(Pan, nameof(Pan));
+    }
+
+    internal static void ValidatePitch(float pitch, string parameterName)
+    {
+        if (!float.IsFinite(pitch) || pitch < -1f || pitch > 1f)
+            throw new ArgumentOutOfRangeException(parameterName, "Pitch must be between -1 and 1.");
+    }
+
+    internal static void ValidatePan(float pan, string parameterName)
+    {
+        if (!float.IsFinite(pan) || pan < -1f || pan > 1f)
+            throw new ArgumentOutOfRangeException(parameterName, "Pan must be between -1 and 1.");
     }
 }

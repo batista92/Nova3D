@@ -85,6 +85,29 @@ and `PostProcess.fx`; a non-identity `HdrPostProcessPipeline.Grading` throws
 with an old `PostProcess.fx`. Follow the
 [migration note in shaders.md](shaders.md#migration-note-for-game-owned-shader-copies).
 
+## Audio pause groups, voice handles, crossfade and warm-up (unreleased)
+
+Not in a published package yet. The API is additive and existing calls keep
+their 0.4 behaviour:
+
+- `SoundEffectPool.Play`/`Play3D` still return the `SoundEffectInstance` (or
+  `null`) and play at options-volume x bus volume; `SetActive(false)` still
+  pauses everything and rejects new plays, including UI sounds.
+- `MusicChannel` is unchanged and does not follow bus pause.
+- Nothing pauses until the game calls `AudioBus.Pause`. From then on a play on
+  a paused bus returns a voice that is held (`SoundState.Paused`), not
+  `null`; check `IsEffectivelyPaused` before playing if the game prefers to
+  drop it.
+- `Play3D` now also applies 3D right after the voice starts (DesktopGL ignored
+  the earlier call), so a 3D voice no longer starts at its pan position for
+  one frame.
+
+A game that tracked pooled instances to pause gameplay audio, gave a looping
+voice its own bus to change its volume, faded `MusicChannel` out and in, or
+played every voice at load to avoid allocations can replace those with
+`AudioBus.Pause`, `SoundVoice.SetVolume`, `CrossfadeMusicPlayer` and
+`AudioSystem.WarmUp` ([audio.md](audio.md)).
+
 ## Persisted and automation formats
 
 The package version and a document's schema version are independent. The

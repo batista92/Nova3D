@@ -239,6 +239,22 @@ other levels within 0.03 ms. Steady-state allocation is 0 B at every level. Cost
 count; draw CPU includes building instances, the radix sort of the
 premultiplied batches and the buffer upload.
 
+## Audio warm-up
+
+MonoGame DesktopGL allocates inside its audio backend the first time more
+voices play together than ever before in the process: the OpenAL in-use source
+list grows from 4 to 8, 16, 32 and 64 entries (56, 88, 152 and 280 B), and the
+first pause, `State` read and `Apply3D` allocate once. A game that measures
+allocations per gameplay frame sees these in its first busy moments. Call
+`AudioSystem.WarmUp()` at load after creating pools and preparing music; see
+[audio.md](audio.md#warm-up).
+
+`AudioContractTests` (in `validate.ps1`) reports the cold cost (296 B for a
+first 20-voice burst) and fails if 600 warmed frames at 50 simultaneous voices
+(48 pooled, two crossfade decks, with steals, handle changes, bus pause,
+focus loss and crossfades) allocate. Without `WarmUp` that run allocates 280 B.
+The device part is skipped with a message on machines without an audio device.
+
 ## Release performance gate
 
 Absolute milliseconds depend on the machine and on its state: the same PC

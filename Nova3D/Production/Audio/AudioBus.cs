@@ -1,10 +1,13 @@
 namespace Nova3D.Production.Audio;
 
 /// <summary>
-/// A named volume category with optional parent gain and allocation-free linear fades.
+/// A named volume category with optional parent gain, allocation-free linear
+/// fades and a pause group that holds every voice playing through it.
 /// </summary>
 public sealed class AudioBus
 {
+    private readonly List<AudioBus> _children = [];
+    private readonly List<IAudioBusPauseTarget> _pauseTargets = [];
     private float _volume = 1f;
     private float _fadeStart = 1f;
     private float _fadeTarget = 1f;
@@ -18,6 +21,7 @@ public sealed class AudioBus
 
         Name = name;
         Parent = parent;
+        parent?._children.Add(this);
     }
 
     public string Name { get; }
@@ -40,6 +44,35 @@ public sealed class AudioBus
     public bool IsMuted { get; set; }
     public bool IsFading => _fadeDuration > 0f;
     public float EffectiveVolume => IsMuted ? 0f : _volume * (Parent?.EffectiveVolume ?? 1f);
+
+    /// <summary>True after <see cref="Pause"/> on this bus itself.</summary>
+    public bool IsPaused { get; private set; }
+
+    /// <summary>True when this bus or any parent is paused.</summary>
+    public bool IsEffectivelyPaused => IsPaused || (Parent?.IsEffectivelyPaused ?? false);
+
+    /// <summary>
+    /// Pauses every voice playing through this bus and its child buses, and
+    /// holds new plays on them until <see cref="Resume"/>. Other buses keep
+    /// playing. Voices that gameplay paused itself are not touched.
+    /// </summary>
+    public void Pause()
+    {
+        if (IsPaused) return;
+        IsPaused = true;
+        NotifyPauseChanged();
+    }
+
+    /// <summary>
+    /// Resumes the voices this bus pause held, unless a parent bus is still
+    /// paused or the audio system is inactive (window focus lost).
+    /// </summary>
+    public void Resume()
+    {
+        if (!IsPaused) return;
+        IsPaused = false;
+        NotifyPauseChanged();
+    }
 
     public void FadeTo(float volume, TimeSpan duration)
     {
@@ -74,9 +107,38 @@ public sealed class AudioBus
         }
     }
 
+    internal void AddPauseTarget(IAudioBusPauseTarget target) => _pauseTargets.Add(target);
+
+    internal void RemovePauseTarget(IAudioBusPauseTarget target) => _pauseTargets.Remove(target);
+
     internal static void ValidateVolume(float value, string parameterName)
     {
         if (!float.IsFinite(value) || value < 0f || value > 1f)
             throw new ArgumentOutOfRangeException(parameterName, "Volume must be finite and between 0 and 1.");
     }
+
+    private void NotifyPauseChanged()
+    {
+        for (int index = 0; index < _pauseTargets.Count; index++)
+            _pauseTargets[index].SyncBusPause();
+        for (int index = 0; index < _children.Count; index++)
+            _children[index].NotifyPauseChanged();
+    }
+}
+
+/// <summary>Playback owner that follows <see cref="AudioBus.IsEffectivelyPaused"/>.</summary>
+internal interface IAudioBusPauseTarget
+{
+    /// <summary>Re-reads the bus pause state and pauses or resumes; idempotent.</summary>
+    void SyncBusPause();
+}
+
+/// <summary>Why Nova3D holds a voice paused; it resumes only when no reason remains.</summary>
+[Flags]
+internal enum AudioPauseReasons : byte
+{
+    None = 0,
+    Lifecycle = 1,
+    Bus = 2,
+    Caller = 4
 }

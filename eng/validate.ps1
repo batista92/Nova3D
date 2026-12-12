@@ -876,7 +876,7 @@ try {
             @('run', '--project', $uiContractTests, '-c', 'Release') +
             (Get-RestoreArguments)) -ShowResult
 
-        Invoke-DotNetStep 'audio mixer regression' (
+        Invoke-DotNetStep 'audio mixer, pause group, voice handle, crossfade and warm-up regression' (
             @('run', '--project', $audioContractTests, '-c', 'Release') +
             (Get-RestoreArguments)) -ShowResult
 

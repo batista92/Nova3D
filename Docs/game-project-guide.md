@@ -89,10 +89,13 @@ owns pushed screens. Draw Gum after the world is resolved to the back buffer.
 ## Audio
 
 Load `SoundEffect` and `Song` through `ContentManager` and keep using MonoGame
-types directly. `AudioSystem` adds master/music/SFX buses, fades, bounded
-`SoundEffectInstance` pools, 3D listener/emitter updates and focus lifecycle.
-It owns created instances but borrows Content assets. Game code still owns
-which sounds play, user settings and persistence. See [audio.md](audio.md).
+types directly. `AudioSystem` adds master/music/SFX buses, fades, bus pause
+groups (pause gameplay while menu sounds play), bounded `SoundEffectInstance`
+pools with `SoundVoice` handles, crossfading `SoundEffect` music decks, 3D
+listener/emitter updates, load-time warm-up and focus lifecycle. It owns
+created instances but borrows Content assets. Game code still owns which sounds
+play, when gameplay pauses, user settings and persistence. See
+[audio.md](audio.md).
 
 ## Configuration and saves
 

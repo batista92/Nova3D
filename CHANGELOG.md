@@ -88,11 +88,48 @@ All notable changes to Nova3D are recorded in this file.
   Refresh `PBR.fx`, `Terrain.fx`, `LargeTerrain.fx`, `Vegetation.fx`,
   `Water.fx`, `Particles.fx` and `PostProcess.fx`; see
   [shaders.md](Docs/shaders.md#migration-note-for-game-owned-shader-copies).
+- Audio pause groups: `AudioBus.Pause`, `Resume`, `IsPaused` and
+  `IsEffectivelyPaused`. Pausing a bus pauses every voice on it and its child
+  buses at once and holds new plays there (started silently and paused, then
+  resumed with the bus); other buses, such as a UI bus, keep playing. Bus
+  pause, focus loss (`AudioSystem.SetActive`) and explicit music pause are
+  independent reasons: a voice resumes only when none holds it, and voices
+  gameplay paused itself are never resumed
+  ([audio.md](Docs/audio.md#pause-groups)).
+- `SoundVoice` handles from `SoundEffectPool.PlayVoice`/`PlayVoice3D`: a
+  readonly, generation-checked struct with `SetVolume`, `SetPitch`, `SetPan`,
+  `Stop`, `State` and `Instance`. A stale handle (voice finished, stopped,
+  stolen or pool disposed) is a no-op that returns `false`. The pool now plays
+  each voice at voice gain x bus effective volume and keeps the voice gain
+  across its per-frame bus re-apply.
+- `CrossfadeMusicPlayer` (`AudioSystem.CreateCrossfadeMusic`): two looped
+  `SoundEffectInstance` decks for content-pipeline `SoundEffect` music with an
+  equal-power crossfade (`EqualPowerGains`), same-track restart, `Pause`/
+  `Resume` that freeze the fade, bus pause and focus handling, and `Prepare`
+  for allocation-free track changes. Tracks are decoded in memory (about
+  10 MiB per minute at 44.1 kHz stereo); `MusicChannel` is unchanged.
+- `AudioSystem.WarmUp()` and `SoundEffectPool.WarmUp()`: play every idle voice
+  (and one prepared instance per music deck) together silently, exercise
+  pause/resume/3D once and stop them, so MonoGame DesktopGL's growth of its
+  in-use OpenAL source list (56/88/152/280 B at 5/9/17/33 simultaneous voices)
+  and first-call costs happen at load instead of in the first busy gameplay
+  frames ([performance.md](Docs/performance.md#audio-warm-up)).
+- `AudioContractTests` covers pause flags, the crossfade curve and 0 B pure
+  updates without a device; with an audio device it checks pause groups with a
+  UI bus, focus interaction in every order, held plays, handle generations,
+  volume composition, crossfade decks and 0 B over 600 warmed frames at 50
+  simultaneous voices (280 B without `WarmUp`). Without a device that part is
+  skipped with a `SKIP device audio contracts` message. The contract now also
+  runs in the Linux CI job.
 
 ### Changed
 
 - `Water.fx` uses `ps_4_0` on DirectX (it exceeded `ps_4_0_level_9_1` already
   in 0.4 and did not compile there). DesktopGL is unchanged.
+- `SoundEffectPool.Play3D` applies the listener/emitter again right after the
+  voice starts, because DesktopGL reserves the native source in `Play` and
+  ignores an `Apply3D` made before it. Other existing audio calls behave as in
+  0.4 ([compatibility-0.4.md](Docs/compatibility-0.4.md#audio-pause-groups-voice-handles-crossfade-and-warm-up-unreleased)).
 
 ### Fixed
 

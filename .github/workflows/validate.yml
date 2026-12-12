@@ -46,6 +46,8 @@ jobs:
         run: dotnet run --project Benchmarks/InputContractTests/InputContractTests.csproj -c Release
       - name: UI canvas contracts
         run: dotnet run --project Benchmarks/UiContractTests/UiContractTests.csproj -c Release
+      - name: Audio contracts (device part skips without audio hardware)
+        run: dotnet run --project Benchmarks/AudioContractTests/AudioContractTests.csproj -c Release
       - name: Persistence contracts
         run: dotnet run --project Benchmarks/PersistenceContractTests/PersistenceContractTests.csproj -c Release
       - name: Rendering CPU contracts

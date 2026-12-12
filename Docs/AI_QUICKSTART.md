@@ -169,7 +169,8 @@ Prefer GLB. Preserve external images when a glTF references them. Load and swap
 hot-reloaded assets transactionally: create the replacement successfully before
 discarding the last valid asset.
 
-Use `AudioSystem` for buses, fades, bounded SFX voices, 3D playback and focus
+Use `AudioSystem` for buses, fades, bus pause groups, bounded SFX voices with
+`SoundVoice` handles, crossfading music decks, 3D playback, warm-up and focus
 lifecycle. It preserves MonoGame `SoundEffect`, `SoundEffectInstance`, `Song`,
 `AudioListener`, `AudioEmitter` and `MediaPlayer`; see [audio.md](audio.md).
 

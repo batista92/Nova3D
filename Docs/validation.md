@@ -19,7 +19,9 @@ The repository flow validates:
 2. MGCB shader/content compilation through that build;
 3. the CPU-only scene, prefab, asset and authored sample regression, plus input,
    audio, persistence, visual-capture-plan, visual-comparison and performance
-   report/budget contracts;
+   report/budget contracts (the audio contract's pause/handle/crossfade/warm-up
+   part plays silent generated sounds and needs an audio device; without one it
+   prints `SKIP device audio contracts` and passes);
 4. the rendering CPU contract (`RenderingContractTests`: CSM cascade fit
    bit-identical to 0.4.1 and allocation-free, instance chunk culling equal to a
    brute-force frustum test and allocation-free, particle and atmosphere
