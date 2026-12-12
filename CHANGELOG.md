@@ -133,6 +133,10 @@ All notable changes to Nova3D are recorded in this file.
 
 ### Fixed
 
+- `nova3d --version` reports the package version including a prerelease suffix
+  (for example `0.5.0-rc.1`). Up to 0.4.1 it printed only
+  `major.minor.build` from the assembly version, so a prerelease CLI failed the
+  isolated-install check in `eng/validate.ps1`.
 - `TerrainLayerSet.Apply` (every `TerrainMaterial` apply) no longer allocates:
   it built two interpolated parameter names per layer per frame (488 B per
   frame with four layers), found by the `atmosphere-grading` allocation probe.

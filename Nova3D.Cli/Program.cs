@@ -121,7 +121,17 @@ internal static class Nova3DCli
 
     private static string GetVersion()
     {
-        Version version = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0);
+        // The informational version carries the package version, including a prerelease
+        // suffix (0.5.0-rc.1); the assembly version cannot. Drop SourceLink "+commit" metadata.
+        Assembly assembly = Assembly.GetExecutingAssembly();
+        string? informational = assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(informational))
+        {
+            int metadata = informational.IndexOf('+');
+            return metadata >= 0 ? informational[..metadata] : informational;
+        }
+        Version version = assembly.GetName().Version ?? new Version(0, 0, 0);
         return $"{version.Major}.{version.Minor}.{version.Build}";
     }
 
