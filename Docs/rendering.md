@@ -27,7 +27,8 @@ matrix conventions.
 8. Transparent/effects pass: particles and game blended geometry
    (TransparentPass, ParticleRenderer; depth read, no depth write)
 9. Draw debug geometry
-10. Resolve HDR, bloom, FXAA and colour grading (HdrPostProcessPipeline.Grading)
+10. Resolve HDR, bloom, FXAA, tone mapping (ACES or None) and colour grading
+    (HdrPostProcessPipeline.ToneMapping, .Grading)
 11. Full-screen overlay: tint or flash (ScreenOverlay)
 12. UI
 ```
@@ -88,7 +89,7 @@ post.Grading.Tint = new Vector3(0.94f, 0.98f, 1.05f);
   particles); no sampler, no extra pass.
 
 `HdrPostProcessPipeline.Grading` (`ColorGrading`) runs in the final composite
-after ACES tone mapping: `Tint`, `Saturation`, lift/gain, `Gamma`, the gamma-2.2
+after tone mapping (ACES by default, see [Tone mapping](#tone-mapping)): `Tint`, `Saturation`, lift/gain, `Gamma`, the gamma-2.2
 encode, `Contrast` around 0.5, then an optional strip `Lut`
 (`CreateIdentityLut` exports a neutral one). `ExposureStops` scales the HDR
 input. While the grade is identity (exposure may differ) the pipeline keeps the
@@ -99,6 +100,36 @@ them. An identity grade through the graded technique is pixel-equal to
 `CompositeFinal` (checked by the `atmosphere-grading` capture). Every fog and
 grading property is validated and allocation-free to change, so they can follow
 storm or lightning state every frame.
+
+### Tone mapping
+
+`HdrPostProcessPipeline.ToneMapping` selects the composite's tone curve:
+
+| Option | Composite | Use it when |
+|---|---|---|
+| `ToneMapping.Aces` (default) | decode, `Exposure` x grade exposure, ACES, grade, encode: the 0.4 output, bit for bit | the scene target holds HDR or scene-referred colour, or the game is tuned to the 0.4 look |
+| `ToneMapping.None` | decode, add bloom, grade exposure only, clamp, grade, encode (`CompositeDisplay*` techniques) | the forward shaders already write final display colour and the game wants grading, bloom or FXAA without a second tone mapping |
+
+Nova3D's own forward shaders tone-map (Reinhard in `PBR.fx`) and gamma-encode,
+so under `Aces` they are compressed twice: white ends near 0.86 at the default
+`Exposure` 0.95 and dark tones are crushed. `None` ignores the pipeline
+`Exposure`; use `Grading.ExposureStops` for a linear exposure change. With an
+identity grade, `BloomStrength = 0` and `Fxaa = false` it returns the scene
+unchanged within 1/255 (the `atmosphere-grading` tone-mapping probe measures 0
+pixels beyond 1/255; `Aces` changes 921,162 of 921,600). An identity grade
+through `CompositeDisplayGraded` is pixel-equal to `CompositeDisplay`.
+
+```csharp
+post.ToneMapping = ToneMapping.None;  // the scene is already display colour
+post.BloomStrength = 0f;              // optional: 0 also skips the three bloom passes
+post.Grading.Saturation = 0.84f;      // storm grade on the untouched scene
+```
+
+`Fxaa` (default true) turns FXAA off for every `PostProcess.fx` copy (it binds
+a zero texel size, so the filter reads the centre texel). `BloomStrength = 0`
+skips extract and blur; the output is the same. `None` needs the 0.5
+`PostProcess.fx`: with an older game copy `EndScene` throws
+`InvalidOperationException` naming the missing `CompositeDisplay` technique.
 
 ## Meshes
 

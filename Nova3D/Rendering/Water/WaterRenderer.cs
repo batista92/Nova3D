@@ -18,6 +18,11 @@ public sealed class WaterRenderer : IDisposable
     public WaterMaterial Material { get; }
     public int PrimitiveCount => _mesh.PrimitiveCount;
 
+    /// <summary>
+    /// Draws the water. <paramref name="time"/> is the game clock in seconds (not
+    /// sped up); the material integrates <see cref="WaterAppearance.WaveSpeed"/>
+    /// over it into <see cref="WaterMaterial.WavePhase"/>.
+    /// </summary>
     public void Draw(RenderContext context, float time)
     {
         ArgumentNullException.ThrowIfNull(context);

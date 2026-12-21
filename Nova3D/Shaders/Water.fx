@@ -12,6 +12,9 @@
 float4x4 ViewProjection;
 float3 CameraPosition;
 float3 LightDirection;
+// Wave phase in seconds of default-speed animation. WaterMaterial integrates
+// WaterAppearance.WaveSpeed over the clock on the CPU and binds the result here,
+// so a speed change alters only the rate (equal to the clock at speed 1, as in 0.4).
 float Time;
 
 // WaterAppearance minus its defaults (bound by WaterMaterial). MonoGame ignores
@@ -21,7 +24,7 @@ float Time;
 float3 ShallowColorDelta;   // ShallowColor - (.035, .31, .40)
 float3 DeepColorDelta;      // DeepColor - (.018, .15, .24)
 float3 SkyColorDelta;       // SkyColor - (.42, .52, .64)
-float4 WaveDelta;           // amplitude - 1, frequency - 1, speed - 1, chop
+float4 WaveDelta;           // amplitude - 1, frequency - 1, 0 (speed is integrated into Time), chop
 float4 WaterSurface;        // rough specular exponent, rough specular intensity, rough-highlight blend, opacity - .82
 
 // Scene fog (Nova3D.Rendering.Atmosphere.SceneFog, bound by WaterMaterial).
@@ -61,7 +64,7 @@ float4 PS(VO i):COLOR0
 {
     float frequency=1+WaveDelta.y;
     float2 p=i.WorldPosition.xz*frequency;
-    float t=Time*(1+WaveDelta.z);
+    float t=Time;
     float waveX=cos(p.x*.055+t*.85)*.055+cos((p.x+p.y)*.031-t*.62)*.031;
     float waveZ=sin(p.y*.047-t*.72)*.047+cos((p.x-p.y)*.027+t*.51)*.027;
     // Chop: a short, steep octave for rough water (0 by default).

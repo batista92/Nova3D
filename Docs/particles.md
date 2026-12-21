@@ -103,6 +103,36 @@ renderer.Draw(renderContext, smokeMaterial, smoke);   // Begin + Add + End short
   along the velocity, head at the particle (sparks, tracers, rain).
 - **Atlas.** `ParticleMaterial` gives the grid (1 to 16 per axis); the
   description's `FrameCount` frames are picked at random or played over life.
+- **Per-spawn scale.** `Burst` and `Emit` take an optional `ParticleScale`, so
+  one emitter serves an effect at many sizes and brightnesses (see below).
+
+### Per-burst scale and tint
+
+```csharp
+// One fire emitter for every explosion size, and the reduced-flashing variant.
+var dim = settings.ReducedFlashing ? new Vector4(1f, 1f, 1f, 0.55f) : Vector4.One;
+var blast = new ParticleScale(size: radius / 2f, extent: radius / 2f, lifetime: 1.4f, color: dim);
+fire.Burst(position, 13, blast);                               // description's direction
+muzzle.Burst(barrel, 2, forward, gunshipVelocity, ParticleScale.Tint(dim));
+smoke.Emit(ref wreck.Smoke, wreck.Position, dt, strength, new ParticleScale(size: 1.5f));
+```
+
+| Multiplier | Applies to | Range |
+| --- | --- | --- |
+| `Size` | sprite size (with the size curve and `SizeScale`) | [0, 1000] |
+| `Extent` | emission-shape offset and sampled speed: the burst covers proportionally more space in the same time | [0, 1000] |
+| `Lifetime` | sampled lifetime; size, colour and frames still span the whole life | (0, 1000] |
+| `Color` | straight RGBA of the colour gradient, rounded and clamped to 255 per channel | [0, 16] per channel |
+
+The scale is stored in each particle it spawns (size and lifetime in existing
+fields, colour in 20 bytes per particle) and never changes particles already
+alive. `default(ParticleScale)` and `ParticleScale.One` are the identity and
+spawn bit-identical particles to a call without a scale. A scale consumes no
+random numbers, so seeded runs stay deterministic, and it allocates nothing.
+Inherited source velocity, gravity and drag stay per emitter: for a strongly
+geometric scale keep gravity small or use separate emitters. For additive
+effects scaling alpha or RGB dims them; for premultiplied ones alpha scales
+coverage.
 
 ## Renderer
 
@@ -222,11 +252,13 @@ applies to code-built descriptions (`ArgumentException` from
 
 ## Regression coverage
 
-- `RenderingContractTests` (`eng/validate.ps1`): determinism, deterministic
-  pool exhaustion, continuous emission along a path, integration against the
-  closed form, size/colour/frame over life, back-to-front sort, JSON parsing
-  and rejection, overlay clamp, and 0 B over 2,000 steady frames with full
-  emitters.
+- `RenderingContractTests` (`eng/validate.ps1`): determinism (with scaled
+  bursts), deterministic pool exhaustion, continuous emission along a path,
+  integration against the closed form, size/colour/frame over life, per-spawn
+  scale (identity is bit-identical, exact multipliers against an unscaled twin,
+  no random numbers consumed, live particles untouched, scaled streams,
+  validation), back-to-front sort, JSON parsing and rejection, overlay clamp,
+  and 0 B over 2,000 steady frames with full emitters and scaled spawns.
 - `particles-effects` visual baseline (`eng/run-visual-regression.ps1`): additive
   bursts, alpha atlas smoke, a missile trail, sparks and rain streaks over a
   lit, shadowed floor, with a capped red tint. Its capture also asserts that

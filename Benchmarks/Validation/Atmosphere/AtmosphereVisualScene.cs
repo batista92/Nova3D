@@ -24,6 +24,10 @@ namespace Nova3D.Benchmarks.Validation.Atmosphere;
 /// <summary>A shader family covered by the fog probes, with one near and one far surface point.</summary>
 internal readonly record struct FogProbeTarget(string Family, Vector3 Near, Vector3 Far);
 
+/// <summary>Result of <see cref="AtmosphereVisualScene.ProbeWavePhase"/>: wave phase rates seen by the shader.</summary>
+internal readonly record struct WavePhaseProbeResult(bool Passed, float MinRate, float MaxRate, float WorstExcess,
+    float WorstTime, float FinalPhase, long Allocated);
+
 /// <summary>
 /// Visual coverage for M5c (F8, F17, F18, F19): scene fog on every forward
 /// shader family (PBR, PBRInstanced, LargeTerrain, Vegetation, Water and both
@@ -85,6 +89,7 @@ internal sealed class AtmosphereVisualScene : IDisposable
     private readonly VertexBufferBinding[] _treeBindings = new VertexBufferBinding[2];
     private readonly ForwardLitMaterial _treeMaterial;
     private readonly WaterRenderer _water;
+    private readonly Effect _waterEffect;
     private readonly ParticleRenderer _particles;
     private readonly ParticleMaterial _additive = new(TransparentBlendMode.Additive);
     private readonly ParticleMaterial _smokeMaterial = new(TransparentBlendMode.PremultipliedAlpha);
@@ -178,6 +183,7 @@ internal sealed class AtmosphereVisualScene : IDisposable
         _treeBindings[1] = new VertexBufferBinding(_treeInstances, 0, 1);
         _treeMaterial = new ForwardLitMaterial("atmosphere-trees", vegetationEffect, _light.Direction);
 
+        _waterEffect = waterEffect;
         _water = new WaterRenderer(CreateWater(device), new WaterMaterial("atmosphere-water", waterEffect, _light));
         _particles = new ParticleRenderer(device, particleEffect, 1024);
         _fire.Burst(new Vector3(14f, 4f, -15f), 30);
@@ -295,6 +301,65 @@ internal sealed class AtmosphereVisualScene : IDisposable
     /// <summary>Re-renders the current simulation state with the current settings.</summary>
     public void Render() => Render(61 * Step);
 
+    /// <summary>
+    /// F25: drives a fresh <see cref="WaterMaterial"/> through a game-like 60 Hz
+    /// clock (Tracer Coast's storm: constant speed 1 until 220 s, a 1 -> 2 ramp over
+    /// 25 s, then a 2 -> 0.5 drop over 10 s) and reads back what the shader sees.
+    /// The rc.1 <c>Water.fx</c> animates with <c>Time * (1 + WaveDelta.z)</c>; the 0.4
+    /// and 0.5 shaders with <c>Time</c>, which is the same value whenever z is 0 (as
+    /// the 0.5 material binds it). The effective phase is computed from the bound
+    /// values that way, so the probe judges the rc.1 and the fixed material alike. The
+    /// phase must advance at the current speed: its rate per step stays between the
+    /// speeds at both ends of the step (rc.1 raced at about 10x, then ran backwards).
+    /// </summary>
+    public WavePhaseProbeResult ProbeWavePhase()
+    {
+        var material = new WaterMaterial("phase-probe", _waterEffect, _light);
+        var time = _waterEffect.Parameters["Time"];
+        var delta = _waterEffect.Parameters["WaveDelta"];
+        const float dt = 1f / 60f;
+        const int frames = 290 * 60;
+        var previousPhase = 0f;
+        var previousSpeed = 1f;
+        var worstExcess = 0f;
+        var minRate = float.MaxValue;
+        var maxRate = float.MinValue;
+        var worstTime = 0f;
+        long allocated = 0;
+        for (var frame = 0; frame <= frames; frame++)
+        {
+            var seconds = frame * dt;
+            var speed = seconds < 220f ? 1f
+                : seconds < 245f ? 1f + (seconds - 220f) / 25f
+                : seconds < 260f ? 2f
+                : seconds < 270f ? 2f - 1.5f * (seconds - 260f) / 10f
+                : 0.5f;
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            material.Appearance.WaveSpeed = speed;
+            material.Time = seconds;
+            material.Apply(_context);
+            if (frame > 60) allocated += GC.GetAllocatedBytesForCurrentThread() - before;
+            var phase = time.GetValueSingle() * (1f + delta.GetValueVector4().Z);
+            if (frame > 0)
+            {
+                var rate = (phase - previousPhase) / dt;
+                minRate = MathF.Min(minRate, rate);
+                maxRate = MathF.Max(maxRate, rate);
+                // Float time at 290 s has a 3e-5 s step; allow 0.02 of rate noise.
+                var excess = MathF.Max(rate - MathF.Max(speed, previousSpeed), MathF.Min(speed, previousSpeed) - rate);
+                if (excess > worstExcess)
+                {
+                    worstExcess = excess;
+                    worstTime = seconds;
+                }
+            }
+            previousPhase = phase;
+            previousSpeed = speed;
+        }
+        var passed = worstExcess <= 0.02f && allocated == 0;
+        return new WavePhaseProbeResult(passed, minRate, maxRate, worstExcess, worstTime, previousPhase, allocated);
+    }
+
     /// <summary>Viewport pixel of a world point and whether it lies in front of the camera.</summary>
     public (Vector2 Screen, bool Visible) Project(Vector3 world, Viewport viewport)
     {
@@ -330,7 +395,19 @@ internal sealed class AtmosphereVisualScene : IDisposable
         _sectionMark = now;
     }
 
-    private void Render(float time)
+    /// <summary>
+    /// F27 reference: the same frame drawn straight into <paramref name="target"/>
+    /// (display colour, what the forward shaders write) without the post pipeline,
+    /// so a composite can be compared with its own input.
+    /// </summary>
+    public void RenderWithoutPost(RenderTarget2D target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        Render(61 * Step, target);
+        _device.SetRenderTarget(null);
+    }
+
+    private void Render(float time, RenderTarget2D? directTarget = null)
     {
         _sectionMark = GC.GetAllocatedBytesForCurrentThread();
         _camera.SetViewport(_device.Viewport);
@@ -347,7 +424,13 @@ internal sealed class AtmosphereVisualScene : IDisposable
         Mark(0);
 
         // The background matches fully fogged geometry.
-        _post.BeginScene(Fog.DisplayColor);
+        if (directTarget is null)
+            _post.BeginScene(Fog.DisplayColor);
+        else
+        {
+            _device.SetRenderTarget(directTarget);
+            _device.Clear(Fog.DisplayColor);
+        }
         _device.BlendState = BlendState.Opaque;
         _device.DepthStencilState = DepthStencilState.Default;
         _shadows.Apply(_pbrEffect);
@@ -394,7 +477,8 @@ internal sealed class AtmosphereVisualScene : IDisposable
         _particles.Add(_farFire);
         _particles.End();
         Mark(6);
-        _post.EndScene(_context.Statistics);
+        if (directTarget is null)
+            _post.EndScene(_context.Statistics);
         Mark(7);
     }
 

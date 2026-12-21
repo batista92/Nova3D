@@ -121,6 +121,23 @@ All notable changes to Nova3D are recorded in this file.
   simultaneous voices (280 B without `WarmUp`). Without a device that part is
   skipped with a `SKIP device audio contracts` message. The contract now also
   runs in the Linux CI job.
+- `HdrPostProcessPipeline.ToneMapping` (`ToneMapping.Aces`, the default and
+  the 0.4 output, or `ToneMapping.None`) for scenes whose shaders already write
+  display colour: `None` skips the ACES curve and the pipeline `Exposure`, so
+  grading, bloom and FXAA run on the untouched scene. New `CompositeDisplay`,
+  `CompositeDisplayGraded` and `CompositeDisplayGradedLut` techniques in
+  `PostProcess.fx` (no added sampler). `HdrPostProcessPipeline.Fxaa` (default
+  true) turns FXAA off with every shader copy, and `BloomStrength = 0` now skips
+  the three bloom passes. The `atmosphere-grading` capture checks that `None`
+  with an identity grade, no bloom and no FXAA equals its display-space input
+  (0 pixels beyond 1/255; ACES changes 921,162 of 921,600) (Tracer Coast F27).
+- `ParticleScale` and a `scale` argument on `ParticleEmitter.Burst` and `Emit`:
+  per-spawn multipliers of sprite size, extent (emission offset and speed),
+  lifetime and straight RGBA colour, stored per particle, so one emitter serves
+  an effect at several sizes and a dimmer reduced-flashing variant. `default`
+  is the identity and spawns bit-identical particles; a scale consumes no random
+  numbers and allocates nothing (Tracer Coast F26).
+- `WaterMaterial.WavePhase` and `ResetWavePhase()`.
 
 ### Changed
 
@@ -133,6 +150,18 @@ All notable changes to Nova3D are recorded in this file.
 
 ### Fixed
 
+- Changing `WaterAppearance.WaveSpeed` while the water animates no longer
+  sweeps the waves (0.5.0-rc.1 defect, Tracer Coast F25). `Water.fx` computed
+  the phase as `Time * (1 + WaveDelta.z)`, so its rate was
+  `speed + time * dSpeed/dt`: a 1 -> 2 ramp over 25 s at 220 s ran about 10x
+  fast, and a speed drop ran backwards (-40 per second measured). `WaterMaterial`
+  now integrates the speed over the clock on the CPU and binds the phase as
+  `Time`; `WaveDelta.z` is always 0 (`WaterAppearance.WaveVector.Z` is 0) and
+  the shader uses `t = Time`. A constant speed 1 binds the clock bit for bit,
+  so default water renders as in 0.4. 0.4 and rc.1 game copies of `Water.fx`
+  animate correctly with the new material too. Covered by the `WATER PHASE
+  PROBE` of the `atmosphere-grading` capture (fails on rc.1) and a headless
+  contract.
 - `nova3d --version` reports the package version including a prerelease suffix
   (for example `0.5.0-rc.1`). Up to 0.4.1 it printed only
   `major.minor.build` from the assembly version, so a prerelease CLI failed the

@@ -6,10 +6,10 @@ version. To upgrade from 0.3, apply [compatibility-0.4.md](compatibility-0.4.md)
 first.
 
 0.5 fills the gaps the anchor game, Tracer Coast, found: instancing of static
-glTF models, particles and a transparent pass, fog and colour grading, an IBL
-factory and IBL intensity, water parameters, and audio pause groups,
-crossfading and voice handles. The [CHANGELOG](../CHANGELOG.md) lists every
-change.
+glTF models, particles (with per-burst scale and tint) and a transparent pass,
+fog, colour grading and a tone-mapping switch, an IBL factory and IBL
+intensity, water parameters, and audio pause groups, crossfading and voice
+handles. The [CHANGELOG](../CHANGELOG.md) lists every change.
 
 ## Upgrade from 0.4.x
 
@@ -38,9 +38,10 @@ change.
 
    Then add `Particles.fx` to `Content.mgcb`. Shader copies from 0.4 still
    render exactly as before, but they ignore fog, IBL `Intensity`/`Tint` and
-   `WaterMaterial.Appearance`. `InstancedGltfModelBatch` throws and names the
-   missing technique. A non-identity `Grading` throws with an old
-   `PostProcess.fx`. If the game still has the 0.4.0 shadow remap, apply the
+   `WaterMaterial.Appearance` (except `WaveSpeed`, which the material
+   integrates into `Time`). `InstancedGltfModelBatch` throws and names the
+   missing technique. A non-identity `Grading` or `ToneMapping.None` throws
+   with an old `PostProcess.fx`. If the game still has the 0.4.0 shadow remap, apply the
    [0.4.1 shadow fix](compatibility-0.4.md#shadow-depth-fix-for-existing-games)
    first. See the
    [migration note in shaders.md](shaders.md#migration-note-for-game-owned-shader-copies).
@@ -52,10 +53,37 @@ change.
    - atmosphere: `RenderContext.Fog`, `HdrPostProcessPipeline.Grading`,
      `ImageBasedLighting.CreateGradient` with `Intensity`/`Tint`, and
      `WaterMaterial.Appearance` ([materials.md](materials.md));
+   - grading a scene whose shaders already write display colour:
+     `HdrPostProcessPipeline.ToneMapping = ToneMapping.None`
+     ([rendering.md](rendering.md#tone-mapping));
+   - effect sizes and dim variants from one emitter: `ParticleScale` on
+     `Burst`/`Emit` ([particles.md](particles.md#per-burst-scale-and-tint));
    - audio: `AudioBus.Pause`, `SoundVoice`, `CrossfadeMusicPlayer` and
      `AudioSystem.WarmUp` ([audio.md](audio.md)).
 5. Rebuild, then run the game's own Release, resize and visual checks. This
    is a source-migration statement, not a binary compatibility guarantee.
+
+## Changes since 0.5.0-rc.1
+
+Games that adopted the `0.5.0-rc.1` integration packages:
+
+- **Water wave phase (F25).** `WaterMaterial` now integrates
+  `WaterAppearance.WaveSpeed` over the clock and binds the phase as `Time`;
+  `WaveDelta.z` (`WaterAppearance.WaveVector.Z`) is always 0 and `Water.fx`
+  uses `t = Time`. Pass the plain clock to `WaterRenderer.Draw`. Remove any
+  workaround that passed `phase / WaveSpeed` as the time: it would now
+  integrate the speed twice. Refresh `Water.fx` (an rc.1 copy still animates
+  correctly, because z is 0). Call `WaterMaterial.ResetWavePhase()` when the
+  clock restarts. Default water (speed 1) is unchanged bit for bit.
+- **Tone mapping (F27).** New `HdrPostProcessPipeline.ToneMapping`
+  (`Aces` default, unchanged output; `None` for display-space scenes), `Fxaa`,
+  and `BloomStrength = 0` now skips the bloom passes. `None` ignores
+  `Exposure`. Refresh `PostProcess.fx` to use `None`; an rc.1 copy throws
+  naming `CompositeDisplay`. Replace exposure/gain/gamma fits that undo ACES
+  with `ToneMapping.None` and an identity grade.
+- **Particle scale (F26).** `Burst` and `Emit` take an optional
+  `ParticleScale`. Source-compatible; recompile, because the overloads with
+  optional parameters changed signature.
 
 ## Audio
 

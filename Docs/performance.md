@@ -146,7 +146,7 @@ when a probe fails: `FOG CONVERGENCE` (linear fog 120 -> 400: for each of PBR,
 PBRInstanced, LargeTerrain, Vegetation, Water and particles, the near object
 changes by at most 1/255, the far object lands within 3/255 of the fog
 background and differs by at least 12/255 without fog; measured near 0, far
-1.0, no-fog contrast 29-176), `HEIGHT FOG PROBE` (the top of a far pillar is at
+1.0, no-fog contrast 25-176), `HEIGHT FOG PROBE` (the top of a far pillar is at
 least 10/255 further from the fog colour than its base; measured 3.3 vs 24.0,
 CPU factor 0.927 vs 0.591), `GRADING IDENTITY PROBE` (identity grade through
 `CompositeGraded` versus `CompositeFinal`: 0 pixels differ), `GRADING LUT
@@ -154,8 +154,18 @@ PROBE` (identity 16^3 LUT: 0 pixels beyond 2/255; measured max 1),
 `GRADING SATURATION PROBE` (saturation 0 leaves max chroma <= 1),
 `IBL SCALE PROBE` (pillar luma 85.6 / 125.9 / 163.6 at intensity 0 / 1 / 3 and
 a red tint keeps only red), `WATER PARAMETER PROBE` (storm water differs from
-default by >= 8/255; measured 23.1), `ATMOSPHERE CONTRACT` (IBL ownership and
-dispose, validation, unbound new parameters load as 0 = default) and
+default by >= 8/255; measured 27.3), `WATER PHASE PROBE` (a fresh
+`WaterMaterial` through a 60 Hz clock with `WaveSpeed` 1 -> 2 over 25 s at
+220 s and 2 -> 0.5 over 10 s at 260 s: the bound phase advances at a rate
+between the speeds at both ends of each step, within 0.02, and allocates
+nothing; measured rate 0.50-2.00, 0.5.0-rc.1 measured -40.0 to 11.8),
+`TONE MAPPING PROBE` (the frame drawn without post into the same HDR format
+is the reference input: `ToneMapping.None` with an identity grade, no bloom and
+no FXAA leaves 0 pixels beyond 1/255, the forced graded and identity-LUT
+`CompositeDisplay*` techniques match it, saturation 0 is grey; default ACES
+changes 921,162 of 921,600 pixels, max 123/255), `ATMOSPHERE CONTRACT` (IBL
+ownership and dispose, validation, tone-mapping defaults and validation,
+unbound new parameters load as 0 = default) and
 `ALLOCATION PROBE` (0 B per frame over 32 frames while animating fog, grade,
 IBL scale and water, broken down by pass).
 

@@ -1,8 +1,11 @@
 # Nova3D 0.5.0 release checklist
 
-Status: in preparation. The local integration packages `0.5.0-rc.1` come from
-commit `74397c1` and are being adopted by the anchor game, Tracer Coast
-(milestone M5i). NuGet publication remains deferred by project decision.
+Status: in preparation. The local integration packages `0.5.0-rc.1` came from
+commit `74397c1`; the anchor game, Tracer Coast, adopted them in milestone M5i
+and logged three rc defects (F25-F27). Milestone M5j fixes them in the
+`0.5.0-rc.2` integration packages (packed by `eng/validate.ps1` into
+`artifacts/packages`), which the game adopts next. NuGet publication remains
+deferred by project decision.
 
 The release is ready only after:
 - the game adopts the rc packages and any defect found there is fixed;
@@ -21,6 +24,7 @@ All the gaps come from Tracer Coast's `NOVA3D_NEEDS.md`.
 | F8, F17–F19 | scene fog, colour grading, IBL factory and scale, `WaterAppearance` | `4a5c586`, `f20dd30` |
 | F21–F24 | audio pause groups, `SoundVoice`, `CrossfadeMusicPlayer`, `WarmUp` | `a090c23` |
 | (CLI) | `nova3d --version` keeps a prerelease suffix | `74397c1` |
+| F25, F26, F27 (M5j) | water wave phase integrated on the CPU (rc.1 defect), `ParticleScale` per-burst scale/tint, `HdrPostProcessPipeline.ToneMapping` (`None`) and `Fxaa`; packages `0.5.0-rc.2` | M5j commit |
 
 The upgrade notes are in [compatibility-0.5.md](compatibility-0.5.md).
 
@@ -44,9 +48,15 @@ The upgrade notes are in [compatibility-0.5.md](compatibility-0.5.md).
 
 ## Anchor-game adoption
 
-- [ ] Tracer Coast builds on the rc packages, replaces its stand-ins, and its
-  captures and allocation checks pass (M5i). Any rc defect is fixed in
-  Nova3D before the final version bump.
+- [x] Tracer Coast builds on `0.5.0-rc.1`, replaces its stand-ins, and its
+  captures and allocation checks pass (M5i). It found F25 (blocker), F26 and
+  F27.
+- [x] F25-F27 fixed in Nova3D with regressions (M5j, `0.5.0-rc.2`): the
+  `atmosphere-grading` capture adds the water phase and tone-mapping probes
+  (both fail on rc.1), and `RenderingContractTests` the wave-phase and particle
+  scale contracts. Existing baselines are unchanged.
+- [ ] Tracer Coast adopts `0.5.0-rc.2`, drops its F25 and F27 workarounds and
+  re-runs its captures and allocation checks.
 
 ## Package identity and provenance
 

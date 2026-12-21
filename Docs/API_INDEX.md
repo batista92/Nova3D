@@ -41,9 +41,10 @@ Read [rendering.md](rendering.md). See the
 | `LodInstancedMeshBatch` | Spatial culling plus distance LOD for instances. | Owner of instance buffers; conditionally owns LOD meshes, default `true`. |
 | `InstancedGltfModelBatch` | Many static placements of one `GltfModel`: chunk + instance frustum culling, one PBR draw per primitive (`PBRInstanced`) and one cascade-depth draw per primitive (`InstancedModelShadow`). Static meshes only. | Owner of its instance buffer, rasterizer state and material objects; borrows model, effects, light and IBL. |
 | `CascadedShadowMap` | Four-cascade directional shadow resources and matrices; `Update` and `Apply` allocate nothing per frame. | Owner of render targets; dispose on graphics thread. |
-| `HdrPostProcessPipeline` | HDR target, bloom, FXAA, colour grading (`Grading`) and final composition. | Owner of targets and `SpriteBatch`; borrows effect. |
+| `HdrPostProcessPipeline` | HDR target, bloom, FXAA (`Fxaa`), tone mapping (`ToneMapping`), colour grading (`Grading`) and final composition. | Owner of targets and `SpriteBatch`; borrows effect. |
+| `ToneMapping` | Composite tone curve: `Aces` (default, the 0.4 output) or `None` for a scene already in display colour, so grading runs without a second tone mapping (`Nova3D.Rendering.PostProcessing`). | Enum. |
 | `ColorGrading` | Exposure (stops), tint, saturation, contrast, lift/gamma/gain and an optional strip LUT (`CreateIdentityLut`); identity by default, validated, 0 B to change (`Nova3D.Rendering.PostProcessing`). | Owned by the pipeline; borrows `Lut` (game disposes it). |
-| `WaterMaterial` | Transparent animated water shader bindings, scene fog and `Appearance`. | Borrower; effect/textures are external. |
+| `WaterMaterial` | Transparent animated water shader bindings, scene fog and `Appearance`; integrates `WaveSpeed` over the clock into `WavePhase` (`ResetWavePhase` on a restart). | Borrower; effect/textures are external. |
 | `WaterAppearance` | Shallow/deep/sky colours, wave amplitude/frequency/speed/chop, roughness and opacity; defaults are the 0.4 look; validated, 0 B to change. | Owned by `WaterMaterial`; no disposal. |
 | `WaterRenderer` | Water mesh pass with explicit transparent states. | Conditionally owns mesh, default `true`; borrows material. |
 
@@ -67,6 +68,7 @@ and `Nova3D.Rendering.Particles`.
 | `ParticleRange`, `ParticleCurve`, `ParticleGradient` | Per-particle random range, size curve and colour gradient (up to 8 keys). | Values/immutable; no disposal. |
 | `ParticleEffectJson` | Loads `nova3d.particle-effect` v1 JSON into a description; strict validation. | Static. |
 | `ParticleEmitter` | Fixed-capacity pool with deterministic seed: `Burst`, continuous `Emit(ref ParticleStream, ...)`, `Update`; spawns into a full pool are dropped and counted. | Managed only; no disposal. |
+| `ParticleScale` | Per-spawn size, extent, lifetime and RGBA colour multipliers for `Burst`/`Emit`; `default` is the identity; stored per particle, no random numbers consumed. | Value type. |
 | `ParticleStream` | Per-source continuous-emission state (last position, fractional carry). | Value type held by the game per trail/source. |
 | `ParticleMaterial` | Blend mode, optional texture and atlas grid for one batch. | Borrows the texture. |
 | `ParticleRenderer` | One instanced draw per material batch, billboards and streaks, back-to-front sort for premultiplied batches (`Particles.fx`). | Owner of its buffers, blend state and `DefaultTexture`; borrows effect, textures and emitters. |
@@ -357,7 +359,8 @@ are CPU timings, not GPU timings.
 | Load a static model | `GltfImporter`, `GltfModel`, `GltfModelRenderer` |
 | Repeat many objects | `InstancedMeshBatch` or `LodInstancedMeshBatch` |
 | Repeat a static GLB with PBR and CSM | `InstancedGltfModelBatch` or, from a scene, `SceneModelBatchSet` |
-| Explosions, trails, sparks, rain | `ParticleEmitter`, `ParticleRenderer`, `ParticleEffectJson` |
+| Explosions, trails, sparks, rain | `ParticleEmitter`, `ParticleRenderer`, `ParticleEffectJson`; `ParticleScale` for sizes and dim variants |
+| Grade a scene already in display colour | `HdrPostProcessPipeline.ToneMapping = ToneMapping.None`, `Grading` |
 | Additive or alpha game geometry | `TransparentPass` |
 | Screen flash or damage tint | `ScreenOverlay` with `MaxIntensity` |
 | Render/edit terrain | `ChunkedTerrain`, one shared `IHeightProvider` |

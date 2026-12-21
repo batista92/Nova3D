@@ -90,10 +90,16 @@ internal sealed class ParticleBatchBuilder
             instance.Velocity = particle.Velocity;
             var frame = animate ? Math.Min((int)(life * frames), frames - 1) : particle.Frame;
             instance.Shape = new Vector4(sizes[lookup] * particle.SizeScale, particle.Rotation, streak, frame);
-            instance.Color = colors[lookup];
+            instance.Color = particle.Tinted ? Tint(colors[lookup], particle.ColorScale) : colors[lookup];
         }
         return available;
     }
+
+    /// <summary>Straight RGBA lookup colour times the spawn's colour scale, rounded and clamped to [0, 255].</summary>
+    internal static Color Tint(Color color, Vector4 scale) =>
+        new(Channel(color.R, scale.X), Channel(color.G, scale.Y), Channel(color.B, scale.Z), Channel(color.A, scale.W));
+
+    private static int Channel(byte value, float scale) => (int)MathF.Min(255f, value * scale + 0.5f);
 
     /// <summary>
     /// Sorts the gathered instances by decreasing view depth along

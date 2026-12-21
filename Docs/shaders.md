@@ -51,9 +51,21 @@ NaN or Inf (clamp before `rsqrt` and divisions); and it prints GLSL constants
 with six decimals, so an epsilon below `0.000001` silently becomes zero.
 
 Scene fog, IBL scale and water parameters add **zero samplers**. Colour grading
-adds one (`GradeLut`) used only by the `CompositeGradedLut` technique of
-`PostProcess.fx`, which then declares three (scene, bloom, LUT). The fog factor
-of `Particles.fx` travels in one new interpolator (`TEXCOORD1`, `float4`).
+adds one (`GradeLut`) used only by the `CompositeGradedLut` and
+`CompositeDisplayGradedLut` techniques of `PostProcess.fx`, which then declare
+three (scene, bloom, LUT). The `ToneMapping.None` techniques
+(`CompositeDisplay`, `CompositeDisplayGraded`, `CompositeDisplayGradedLut`) add
+no sampler or parameter; the existing techniques share the grade code
+(`Grade`) and render the same pixels as before.
+
+`Water.fx` animates with `t = Time`, where `Time` is the wave phase that
+`WaterMaterial` integrates from `WaterAppearance.WaveSpeed` on the CPU. The
+0.5.0-rc.1 shader computed `Time * (1 + WaveDelta.z)` with the absolute clock,
+which raced or ran backwards while the speed changed; the material now sends
+`WaveDelta.z = 0`, so a 0.4 or rc.1 game copy also animates correctly.
+
+The fog factor of `Particles.fx` travels in one new interpolator (`TEXCOORD1`,
+`float4`).
 
 The four terrain layers already consume eight samplers because every layer has
 an albedo-height and a normal-AO-roughness texture. Do not add a fifth terrain
@@ -73,7 +85,8 @@ exact, the shader adds 0 or multiplies by exactly 1:
 | Particles | `FogAdditive` | 1 for additive batches: fade to black |
 | PBR, Terrain | `EnvironmentScaleDelta` (float3) | ambient x (1 + 0) |
 | Water | `ShallowColorDelta`, `DeepColorDelta`, `SkyColorDelta` (float3) | 0.4 colours |
-| Water | `WaveDelta` (amplitude - 1, frequency - 1, speed - 1, chop) | 0.4 waves |
+| Water | `Time` | wave phase integrated on the CPU by `WaterMaterial` (the clock at speed 1) |
+| Water | `WaveDelta` (amplitude - 1, frequency - 1, 0, chop) | 0.4 waves; z is always 0 since 0.5.0-rc.2 |
 | Water | `WaterSurface` (rough exponent, rough intensity, blend, opacity - 0.82) | blend 0 keeps `pow(nh, 96) * 1.8` |
 | PostProcess | `GradeTint`, `GradeSaturationContrast` (s - 1, c - 1), `GradeLift`, `GradeGain`, `GradeGammaExponent` (1/g - 1), `GradeLut`, `GradeLutParameters` | used only by the graded techniques, always bound |
 
@@ -94,7 +107,8 @@ change them. Old copies keep working: every new binding is null-conditional,
 so fog, IBL `Intensity`/`Tint` and `WaterMaterial.Appearance` simply have no
 effect, and `HdrPostProcessPipeline` keeps `CompositeFinal` while the grade is
 identity. A non-identity grade throws `InvalidOperationException` naming the
-missing `CompositeGraded` technique. To adopt the features:
+missing `CompositeGraded` technique, and `ToneMapping.None` throws naming
+`CompositeDisplay`. To adopt the features:
 
 1. Copy `PBR.fx`, `Terrain.fx`, `LargeTerrain.fx`, `Vegetation.fx`,
    `Water.fx`, `Particles.fx` and `PostProcess.fx` from the package
@@ -111,7 +125,10 @@ missing `CompositeGraded` technique. To adopt the features:
    same pixels as 0.4 (the five existing visual baselines are unchanged).
 3. Remove game-side stand-ins: haze veils (use `RenderContext.Fog`), per-frame
    IBL cube re-fills (use `Intensity`/`Tint`), water tint quads and a sped-up
-   water clock (use `WaterMaterial.Appearance`).
+   water clock (use `WaterMaterial.Appearance`), a game-integrated water phase
+   (pass the plain clock; the material integrates `WaveSpeed`) and an
+   exposure/gain fit that undoes ACES on a display-space scene (use
+   `ToneMapping.None`).
 
 ## Parameter contracts
 

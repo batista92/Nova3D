@@ -15,13 +15,14 @@ internal static class ParticleContracts
         ContinuousEmission(); checks++;
         Integration(); checks++;
         OverLife(); checks++;
+        var scaled = SpawnScale(); checks++;
         var sorted = Sorting(); checks++;
         var (frames, particles) = SteadyStateAllocation(); checks++;
         OverlayLimit(); checks++;
         Json(); checks++;
         Validation(); checks++;
         return $"particles: {checks} checks, 0 B over {frames} frames with {particles} live particles, " +
-               $"radix sort of {sorted} back to front";
+               $"radix sort of {sorted} back to front, {scaled} scaled spawns checked against unscaled twins";
     }
 
     private static ParticleEffectDescription Fire() => new()
@@ -107,6 +108,9 @@ internal static class ParticleContracts
             const float step = 1f / 60f;
             foreach (var emitter in emitters) emitter.Update(step);
             if (frame % 20 == 0) emitters[0].Burst(new Vector3(frame * 0.1f, 0f, 0f));
+            if (frame % 30 == 5)
+                emitters[0].Burst(new Vector3(0f, frame * 0.1f, 0f), 10,
+                    new ParticleScale(2f, 1.5f, 0.8f, new Vector4(1f, 0.8f, 0.6f, 0.5f)));
             var source = new Vector3(MathF.Cos(frame * 0.05f) * 5f, 1f, MathF.Sin(frame * 0.05f) * 5f);
             emitters[1].Emit(ref stream, source, step);
         }
@@ -260,6 +264,115 @@ internal static class ParticleContracts
         _ = stream;
     }
 
+    /// <summary>
+    /// F26: per-burst/per-emit size, extent, lifetime and colour multipliers. An
+    /// identity scale is bit-identical to no scale; a scale multiplies exactly the
+    /// documented quantities of the particles it spawns, consumes no random numbers
+    /// (later spawns match an unscaled twin) and leaves live particles alone.
+    /// </summary>
+    private static int SpawnScale()
+    {
+        var plain = new ParticleEmitter(Fire(), 256, 41);
+        var one = new ParticleEmitter(Fire(), 256, 41);
+        var zero = new ParticleEmitter(Fire(), 256, 41);
+        plain.Burst(new Vector3(1f, 2f, 3f), 40, Vector3.Up, new Vector3(4f, 0f, 0f));
+        one.Burst(new Vector3(1f, 2f, 3f), 40, Vector3.Up, new Vector3(4f, 0f, 0f), ParticleScale.One);
+        zero.Burst(new Vector3(1f, 2f, 3f), 40, Vector3.Up, new Vector3(4f, 0f, 0f), new ParticleScale());
+        Require(one.Particles.SequenceEqualTo(plain.Particles) && zero.Particles.SequenceEqualTo(plain.Particles),
+            "an identity scale spawns bit-identical particles");
+        Require(ParticleScale.One.IsIdentity && new ParticleScale(1f, 1f, 1f, Vector4.One).IsIdentity &&
+                default(ParticleScale) == new ParticleScale() && default(ParticleScale).Size == 1f &&
+                default(ParticleScale).Color == Vector4.One, "default(ParticleScale) reads as all ones");
+
+        // Same seed, same calls; only the scale differs.
+        var tint = new Vector4(1f, 0.8f, 0.6f, 0.55f);
+        var big = new ParticleScale(size: 3f, extent: 2f, lifetime: 1.5f, color: tint);
+        var reference = new ParticleEmitter(Fire(), 256, 42);
+        var scaled = new ParticleEmitter(Fire(), 256, 42);
+        reference.Burst(Vector3.Zero, 30);
+        scaled.Burst(Vector3.Zero, 30, big);
+        var count = 0;
+        for (var index = 0; index < 30; index++, count++)
+        {
+            var a = reference.Particles[index];
+            var b = scaled.Particles[index];
+            Require(b.Position == a.Position * 2f, $"extent doubles the emission offset ({index})");
+            Require(b.Velocity == a.Velocity * 2f, $"extent doubles the sampled speed ({index})");
+            Require(b.SizeScale == a.SizeScale * 3f, $"size triples the sprite size ({index})");
+            Require(MathF.Abs(b.InverseLifetime * 1.5f - a.InverseLifetime) <= a.InverseLifetime * 1e-6f,
+                $"lifetime x1.5 ({index})");
+            Require(b.Rotation == a.Rotation && b.RotationSpeed == a.RotationSpeed && b.Frame == a.Frame,
+                $"other samples unchanged ({index})");
+            Require(b.Tinted && b.ColorScale == tint && !a.Tinted, $"colour scale stored per particle ({index})");
+        }
+
+        // Gather: size and straight-alpha colour multiplied, then clamped.
+        var builderA = new ParticleBatchBuilder(64);
+        var builderB = new ParticleBatchBuilder(64);
+        builderA.Clear();
+        builderB.Clear();
+        builderA.Add(reference);
+        builderB.Add(scaled);
+        for (var index = 0; index < 30; index++)
+        {
+            var a = builderA.Instances[index];
+            var b = builderB.Instances[index];
+            Require(MathF.Abs(b.Shape.X - a.Shape.X * 3f) <= a.Shape.X * 1e-5f, $"drawn size x3 ({index})");
+            Require(b.Color.R == a.Color.R && Math.Abs(b.Color.G - a.Color.G * 0.8f) <= 1f &&
+                    Math.Abs(b.Color.B - a.Color.B * 0.6f) <= 1f && Math.Abs(b.Color.A - a.Color.A * 0.55f) <= 1f,
+                $"drawn colour scaled ({index}: {a.Color} -> {b.Color})");
+        }
+        Require(ParticleBatchBuilder.Tint(new Color(200, 100, 50, 255), new Vector4(2f)) == new Color(255, 200, 100, 255),
+            "a brightening colour scale clamps to 1");
+
+        // No random numbers consumed: the next unscaled burst matches the twin's.
+        reference.Clear();
+        scaled.Clear();
+        reference.Burst(Vector3.Zero, 12);
+        scaled.Burst(Vector3.Zero, 12);
+        Require(scaled.Particles.SequenceEqualTo(reference.Particles), "a scale consumes no random numbers");
+
+        // A scaled burst leaves live particles alone and expires at its own lifetime.
+        var live = scaled.Particles.ToArray();
+        scaled.Burst(Vector3.One, 5, new ParticleScale(lifetime: 0.01f));
+        for (var index = 0; index < live.Length; index++)
+            Require(scaled.Particles[index].Equals(live[index]), "earlier particles untouched");
+        scaled.Update(0.02f);
+        Require(scaled.ActiveCount == live.Length, "short-lived scaled particles expired, the others did not");
+
+        // Continuous emission: same count and path, scaled particles.
+        var smoke = Smoke();
+        smoke.SpreadDegrees = 0f;
+        var streamA = new ParticleStream();
+        var streamB = new ParticleStream();
+        var trailA = new ParticleEmitter(smoke, 256, 43);
+        var trailB = new ParticleEmitter(smoke, 256, 43);
+        for (var frame = 0; frame < 30; frame++)
+        {
+            var at = new Vector3(frame * 0.5f, 0f, 0f);
+            var spawnedA = trailA.Emit(ref streamA, at, 1f / 60f);
+            var spawnedB = trailB.Emit(ref streamB, at, 1f / 60f, 1f, new ParticleScale(size: 2f, color: new Vector4(0.5f)));
+            Require(spawnedA == spawnedB, "a scale does not change the emission rate");
+        }
+        Require(trailA.ActiveCount > 0 && trailA.ActiveCount == trailB.ActiveCount, "scaled stream emitted");
+        for (var index = 0; index < trailA.ActiveCount; index++, count++)
+        {
+            var a = trailA.Particles[index];
+            var b = trailB.Particles[index];
+            Require(b.Position == a.Position && b.SizeScale == a.SizeScale * 2f && b.ColorScale == new Vector4(0.5f),
+                $"scaled stream particle {index}");
+        }
+
+        ExpectThrows<ArgumentOutOfRangeException>(() => _ = new ParticleScale(size: -1f), "negative size");
+        ExpectThrows<ArgumentOutOfRangeException>(() => _ = new ParticleScale(extent: float.NaN), "NaN extent");
+        ExpectThrows<ArgumentOutOfRangeException>(() => _ = new ParticleScale(lifetime: 0f), "zero lifetime");
+        ExpectThrows<ArgumentOutOfRangeException>(() => _ = new ParticleScale(size: 1001f), "size above the maximum");
+        ExpectThrows<ArgumentOutOfRangeException>(() => _ = new ParticleScale(color: new Vector4(1f, -0.1f, 1f, 1f)), "negative colour");
+        ExpectThrows<ArgumentOutOfRangeException>(() => _ = new ParticleScale(color: new Vector4(17f)), "colour above 16");
+        Require(new ParticleScale(size: 0f).Size == 0f, "size 0 is accepted (invisible)");
+        return count;
+    }
+
     private static int Sorting()
     {
         var description = Smoke();
@@ -311,12 +424,13 @@ internal static class ParticleContracts
             foreach (var emitter in emitters) emitter.Update(step);
             heavySmoke.Update(step);
             emitters[0].Burst(new Vector3(frame % 13, 0f, 0f));
-            emitters[2].Burst(new Vector3(0f, 1f, frame % 7), 30, Vector3.Up, new Vector3(3f, 0f, 0f));
+            emitters[2].Burst(new Vector3(0f, 1f, frame % 7), 30, Vector3.Up, new Vector3(3f, 0f, 0f),
+                new ParticleScale(1f + frame % 5, 1.2f, 0.9f, new Vector4(1f, 1f, 1f, 0.55f)));
             for (var index = 0; index < streams.Length; index++)
             {
                 var angle = frame * 0.03f + index;
                 emitters[1].Emit(ref streams[index], new Vector3(MathF.Cos(angle) * 9f, 2f, MathF.Sin(angle) * 9f),
-                    Vector3.Up, step);
+                    Vector3.Up, step, 1f, new ParticleScale(size: 1f + index * 0.25f, color: new Vector4(0.9f)));
                 heavySmoke.Emit(ref heavyStreams[index], new Vector3(index, 0f, 0f), step);
             }
             builder.Clear();

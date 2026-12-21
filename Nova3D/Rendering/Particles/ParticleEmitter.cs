@@ -5,7 +5,7 @@ namespace Nova3D.Rendering.Particles;
 /// <summary>
 /// State of one continuous emission source (a smoke trail on a missile, rain
 /// around the camera). Keep one per source in game data, pass it by reference
-/// to <see cref="ParticleEmitter.Emit(ref ParticleStream, Vector3, float, float)"/>,
+/// to <see cref="ParticleEmitter.Emit(ref ParticleStream, Vector3, float, float, ParticleScale)"/>,
 /// and <see cref="Reset"/> it when the source is despawned or teleports.
 /// A value type: holding thousands costs no allocation.
 /// </summary>
@@ -36,7 +36,7 @@ public struct ParticleStream
 /// </summary>
 /// <remarks>
 /// <para>Memory is allocated once in the constructor; <see cref="Burst(Vector3)"/>,
-/// <see cref="Emit(ref ParticleStream, Vector3, float, float)"/> and
+/// <see cref="Emit(ref ParticleStream, Vector3, float, float, ParticleScale)"/> and
 /// <see cref="Update"/> never allocate.</para>
 /// <para>Pool exhaustion is deterministic: a spawn into a full pool is rejected
 /// and counted in <see cref="DroppedCount"/>; live particles are never replaced
@@ -104,11 +104,22 @@ public sealed class ParticleEmitter
         Burst(position, count, _description.Direction, Vector3.Zero);
 
     /// <summary>
+    /// Spawns up to <paramref name="count"/> particles in the description's direction,
+    /// with per-burst size, extent, lifetime and colour multipliers (see
+    /// <see cref="ParticleScale"/>). Returns the number spawned.
+    /// </summary>
+    public int Burst(Vector3 position, int count, ParticleScale scale) =>
+        Burst(position, count, _description.Direction, Vector3.Zero, scale);
+
+    /// <summary>
     /// Spawns up to <paramref name="count"/> particles around <paramref name="direction"/>
     /// (world space, for example a gun's forward vector), adding
-    /// <c>InheritVelocity * sourceVelocity</c>. Returns the number spawned.
+    /// <c>InheritVelocity * sourceVelocity</c>. <paramref name="scale"/> multiplies
+    /// size, extent, lifetime and colour of these particles only (default: none).
+    /// Returns the number spawned.
     /// </summary>
-    public int Burst(Vector3 position, int count, Vector3 direction, Vector3 sourceVelocity = default)
+    public int Burst(Vector3 position, int count, Vector3 direction, Vector3 sourceVelocity = default,
+        ParticleScale scale = default)
     {
         if (count < 0) throw new ArgumentOutOfRangeException(nameof(count));
         RequireFinite(position, nameof(position));
@@ -116,7 +127,7 @@ public sealed class ParticleEmitter
         var basis = CreateBasis(direction);
         var spawned = 0;
         for (var index = 0; index < count; index++)
-            if (Spawn(position, basis, sourceVelocity, 0f)) spawned++;
+            if (Spawn(position, basis, sourceVelocity, 0f, scale)) spawned++;
         return spawned;
     }
 
@@ -124,14 +135,16 @@ public sealed class ParticleEmitter
     /// Continuous emission from a moving source at <c>EmissionRate * rateScale</c>
     /// particles per second along the path from the stream's previous position to
     /// <paramref name="position"/>. The source velocity is derived from that path.
-    /// Returns the number spawned.
+    /// <paramref name="scale"/> multiplies size, extent, lifetime and colour of the
+    /// particles spawned by this call (default: none). Returns the number spawned.
     /// </summary>
-    public int Emit(ref ParticleStream stream, Vector3 position, float deltaSeconds, float rateScale = 1f) =>
-        Emit(ref stream, position, _description.Direction, deltaSeconds, rateScale);
+    public int Emit(ref ParticleStream stream, Vector3 position, float deltaSeconds, float rateScale = 1f,
+        ParticleScale scale = default) =>
+        Emit(ref stream, position, _description.Direction, deltaSeconds, rateScale, scale);
 
-    /// <inheritdoc cref="Emit(ref ParticleStream, Vector3, float, float)"/>
+    /// <inheritdoc cref="Emit(ref ParticleStream, Vector3, float, float, ParticleScale)"/>
     public int Emit(ref ParticleStream stream, Vector3 position, Vector3 direction, float deltaSeconds,
-        float rateScale = 1f)
+        float rateScale = 1f, ParticleScale scale = default)
     {
         RequireFinite(position, nameof(position));
         if (!float.IsFinite(deltaSeconds) || deltaSeconds < 0f) throw new ArgumentOutOfRangeException(nameof(deltaSeconds));
@@ -157,7 +170,7 @@ public sealed class ParticleEmitter
         {
             // Fraction of the step at which the accumulator crossed this integer.
             var fraction = Math.Clamp((index - stream.Carry) / expected, 0f, 1f);
-            if (Spawn(start + path * fraction, basis, sourceVelocity, (1f - fraction) * deltaSeconds)) spawned++;
+            if (Spawn(start + path * fraction, basis, sourceVelocity, (1f - fraction) * deltaSeconds, scale)) spawned++;
         }
         stream.Carry = accumulated - count;
         return spawned;
@@ -202,7 +215,7 @@ public sealed class ParticleEmitter
         DroppedCount = 0;
     }
 
-    private bool Spawn(Vector3 origin, in Basis basis, Vector3 sourceVelocity, float age)
+    private bool Spawn(Vector3 origin, in Basis basis, Vector3 sourceVelocity, float age, in ParticleScale scale)
     {
         if (ActiveCount == _particles.Length)
         {
@@ -213,14 +226,20 @@ public sealed class ParticleEmitter
         ref var particle = ref _particles[ActiveCount++];
         SpawnedCount++;
 
-        var position = origin + SampleShape();
+        // Each multiplier is exactly 1 for an identity scale, so unscaled spawns
+        // are bit-identical to 0.5.0-rc.1; a scale consumes no random numbers.
+        var extent = scale.Extent;
+        var position = origin + SampleShape() * extent;
         var direction = SampleCone(basis);
-        var velocity = direction * description.Speed.Sample(ref _random) + sourceVelocity * description.InheritVelocity;
-        var lifetime = description.Lifetime.Sample(ref _random);
+        var velocity = direction * (description.Speed.Sample(ref _random) * extent) +
+                       sourceVelocity * description.InheritVelocity;
+        var lifetime = description.Lifetime.Sample(ref _random) * scale.Lifetime;
         particle.InverseLifetime = 1f / lifetime;
         particle.Rotation = MathHelper.ToRadians(description.RotationDegrees.Sample(ref _random));
         particle.RotationSpeed = MathHelper.ToRadians(description.RotationSpeedDegrees.Sample(ref _random));
-        particle.SizeScale = description.SizeScale.Sample(ref _random);
+        particle.SizeScale = description.SizeScale.Sample(ref _random) * scale.Size;
+        particle.ColorScale = scale.Color;
+        particle.Tinted = particle.ColorScale != Vector4.One;
         particle.Frame = description.FrameMode == ParticleFrameMode.Random && description.FrameCount > 1
             ? Math.Min((int)(_random.NextFloat() * description.FrameCount), description.FrameCount - 1)
             : 0;
@@ -294,4 +313,8 @@ internal struct Particle
     public float RotationSpeed;
     public float SizeScale;
     public int Frame;
+    /// <summary>Straight RGBA multiplier from the spawn's <see cref="ParticleScale.Color"/>.</summary>
+    public Vector4 ColorScale;
+    /// <summary>False when <see cref="ColorScale"/> is white: the lookup colour is used unchanged.</summary>
+    public bool Tinted;
 }

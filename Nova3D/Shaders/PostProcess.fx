@@ -84,11 +84,9 @@ float4 GradeLutParameters;            // size, 1 / width, 1 / height, strength
 texture GradeLut;
 sampler2D GradeLutSampler = sampler_state { Texture=<GradeLut>; MinFilter=Linear; MagFilter=Linear; MipFilter=None; AddressU=Clamp; AddressV=Clamp; };
 
-float3 GradeLinear(float2 uv)
+// Grades a tone-mapped linear colour in [0, 1] and returns display colour.
+float3 Grade(float3 c)
 {
-    float3 scene=pow(saturate(Fxaa(uv)),2.2);
-    float3 bloom=pow(saturate(tex2D(BloomSampler,uv).rgb),2.2);
-    float3 c=Aces((scene+bloom*BloomStrength)*Exposure);
     c*=GradeTint;
     c=max(c+(c-Luma(c))*GradeSaturationContrast.x,0);
     c=saturate(c*GradeGain+GradeLift*(1-c));
@@ -96,6 +94,25 @@ float3 GradeLinear(float2 uv)
     c*=pow(max(c,0.000001),GradeGammaExponent);
     float3 display=pow(c,1.0/2.2);
     return saturate(display+(display-0.5)*GradeSaturationContrast.y);
+}
+
+float3 GradeLinear(float2 uv)
+{
+    float3 scene=pow(saturate(Fxaa(uv)),2.2);
+    float3 bloom=pow(saturate(tex2D(BloomSampler,uv).rgb),2.2);
+    float3 c=Aces((scene+bloom*BloomStrength)*Exposure);
+    return Grade(c);
+}
+
+// ToneMapping.None (HdrPostProcessPipeline): the scene is already display
+// colour, so there is no curve. Decode, add bloom, scale by Exposure (C# binds
+// only the grade exposure, exactly 1 at 0 stops) and clamp to [0, 1]. With an
+// identity grade, no bloom and FXAA off this returns the scene within 1/255.
+float3 DisplayLinear(float2 uv)
+{
+    float3 scene=pow(saturate(Fxaa(uv)),2.2);
+    float3 bloom=pow(saturate(tex2D(BloomSampler,uv).rgb),2.2);
+    return saturate((scene+bloom*BloomStrength)*Exposure);
 }
 
 // Strip LUT: size*size by size texels; red across a cell, green down, blue picks the cell.
@@ -122,9 +139,28 @@ float4 CompositeGradedLutPS(VSOut input):COLOR0
     return float4(lerp(display,SampleLut(display),GradeLutParameters.w),1);
 }
 
+float4 CompositeDisplayPS(VSOut input):COLOR0
+{
+    return float4(pow(DisplayLinear(input.TexCoord),1.0/2.2),1);
+}
+
+float4 CompositeDisplayGradedPS(VSOut input):COLOR0
+{
+    return float4(Grade(DisplayLinear(input.TexCoord)),1);
+}
+
+float4 CompositeDisplayGradedLutPS(VSOut input):COLOR0
+{
+    float3 display=Grade(DisplayLinear(input.TexCoord));
+    return float4(lerp(display,SampleLut(display),GradeLutParameters.w),1);
+}
+
 technique ExtractBloom { pass P0 { VertexShader=compile VS_SHADERMODEL VSMain(); PixelShader=compile PS_SHADERMODEL Extract(); } }
 technique BlurH { pass P0 { VertexShader=compile VS_SHADERMODEL VSMain(); PixelShader=compile PS_SHADERMODEL BlurHorizontal(); } }
 technique BlurV { pass P0 { VertexShader=compile VS_SHADERMODEL VSMain(); PixelShader=compile PS_SHADERMODEL BlurVertical(); } }
 technique CompositeFinal { pass P0 { VertexShader=compile VS_SHADERMODEL VSMain(); PixelShader=compile PS_SHADERMODEL Composite(); } }
 technique CompositeGraded { pass P0 { VertexShader=compile VS_SHADERMODEL VSMain(); PixelShader=compile PS_GRADED_SHADERMODEL CompositeGradedPS(); } }
 technique CompositeGradedLut { pass P0 { VertexShader=compile VS_SHADERMODEL VSMain(); PixelShader=compile PS_GRADED_SHADERMODEL CompositeGradedLutPS(); } }
+technique CompositeDisplay { pass P0 { VertexShader=compile VS_SHADERMODEL VSMain(); PixelShader=compile PS_SHADERMODEL CompositeDisplayPS(); } }
+technique CompositeDisplayGraded { pass P0 { VertexShader=compile VS_SHADERMODEL VSMain(); PixelShader=compile PS_GRADED_SHADERMODEL CompositeDisplayGradedPS(); } }
+technique CompositeDisplayGradedLut { pass P0 { VertexShader=compile VS_SHADERMODEL VSMain(); PixelShader=compile PS_GRADED_SHADERMODEL CompositeDisplayGradedLutPS(); } }

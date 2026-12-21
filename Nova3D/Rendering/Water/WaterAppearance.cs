@@ -48,7 +48,12 @@ public sealed class WaterAppearance
     /// <summary>Spatial frequency multiplier (shorter waves above 1), in [0.05, 8]; 1 = default.</summary>
     public float WaveFrequency { get => _waveFrequency; set => _waveFrequency = Range(value, 0.05f, 8f, nameof(WaveFrequency)); }
 
-    /// <summary>Animation speed multiplier, in [0, 16]; 1 = default. Use this instead of speeding up the clock.</summary>
+    /// <summary>
+    /// Animation speed multiplier, in [0, 16]; 1 = default. Use this instead of
+    /// speeding up the clock. <see cref="WaterMaterial"/> integrates it over time
+    /// (<see cref="WaterMaterial.WavePhase"/>), so it may change every frame: a
+    /// ramp changes only the rate, never the position of the waves.
+    /// </summary>
     public float WaveSpeed { get => _waveSpeed; set => _waveSpeed = Range(value, 0f, 16f, nameof(WaveSpeed)); }
 
     /// <summary>Strength of an extra short, steep wave octave (rough sea), in [0, 4]; 0 = default (none).</summary>
@@ -116,8 +121,13 @@ public sealed class WaterAppearance
         }
     }
 
-    /// <summary><c>WaveDelta</c> shader value: (amplitude - 1, frequency - 1, speed - 1, chop).</summary>
-    public Vector4 WaveVector => new(_waveAmplitude - 1f, _waveFrequency - 1f, _waveSpeed - 1f, _chop);
+    /// <summary>
+    /// <c>WaveDelta</c> shader value: (amplitude - 1, frequency - 1, 0, chop). The
+    /// speed is not sent here: <see cref="WaterMaterial"/> integrates it into the
+    /// phase bound as <c>Time</c>. Z stays 0 so that older shader copies, which
+    /// computed <c>Time * (1 + WaveDelta.z)</c>, see the integrated phase unchanged.
+    /// </summary>
+    public Vector4 WaveVector => new(_waveAmplitude - 1f, _waveFrequency - 1f, 0f, _chop);
 
     /// <summary>
     /// Blinn-Phong exponent and peak for a roughness: 96 * (0.2 / r)^2, with the

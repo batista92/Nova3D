@@ -21,10 +21,84 @@ internal static class AtmosphereContracts
         IdentityLut(); checks++;
         WaterDefaults(); checks++;
         WaterValidation(); checks++;
+        var (phaseSteps, phaseExcess) = WavePhase(); checks++;
         var iblError = SkyBaker(); checks++;
         var changes = SteadyStateAllocation(); checks++;
         return $"atmosphere: {checks} checks, fog CPU reference over {fogSamples} points, " +
+               $"wave phase over {phaseSteps} steps of speed ramps (worst rate excess {phaseExcess:E1}, 0 B), " +
                $"uniform-sky IBL error {iblError:E1}, 0 B over {changes} fog/grade/water changes";
+    }
+
+    /// <summary>
+    /// F25: the wave phase is the integral of WaveSpeed over the clock. A constant
+    /// speed 1 is the clock bit for bit (0.4 water), a speed change never moves the
+    /// phase, and through a ramp the phase advances at a rate between the speeds at
+    /// both ends of each step (0.5.0-rc.1 computed time * speed: about 10x during a
+    /// 1 -> 2 ramp over 25 s at 220 s, and backwards when the speed dropped).
+    /// </summary>
+    private static (int Steps, float WorstExcess) WavePhase()
+    {
+        var phase = new WaterWavePhase();
+        foreach (var time in new[] { 0f, 1f / 60f, 0.1f, 1f, 61f / 60f, 220.3f, 4096.017f, 86400.5f })
+            Require(phase.Advance(time, 1f) == time, $"speed 1 binds the clock exactly ({time})");
+        phase.Reset();
+        foreach (var time in new[] { 0.25f, 61f / 60f, 220.3f })
+            Require(phase.Advance(time, 2f) == time * 2f, $"a speed constant since the start is time * speed ({time})");
+
+        // A speed change at one instant leaves the phase where it is.
+        phase.Reset();
+        var held = phase.Advance(100f, 1f);
+        foreach (var speed in new[] { 2f, 0f, 16f, 0.5f, 1f })
+            Require(phase.Advance(100f, speed) == held, $"changing the speed to {speed} does not move the waves");
+
+        // Tracer Coast's storm at 60 Hz: 1 until 220 s, 1 -> 2 over 25 s, hold, 2 -> 0.5 over 10 s, then 0.
+        phase.Reset();
+        const float dt = 1f / 60f;
+        const int steps = 300 * 60;
+        var previous = 0f;
+        var previousSpeed = 1f;
+        var worst = 0f;
+        double exact = 0d;
+        for (var step = 0; step <= steps; step++)
+        {
+            var time = step * dt;
+            var speed = Storm(time);
+            var value = phase.Advance(time, speed);
+            if (step > 0)
+            {
+                var rate = (value - previous) / dt;
+                worst = MathF.Max(worst, MathF.Max(rate - MathF.Max(speed, previousSpeed), MathF.Min(speed, previousSpeed) - rate));
+                exact += (double)speed * dt;
+            }
+            previous = value;
+            previousSpeed = speed;
+        }
+        Require(worst <= 0.02f, $"phase rate stays within the speed band (worst excess {worst})");
+        // 220 + 37.5 + 30 + 12.5 + 5 = 305 s of phase: the integral of the profile.
+        Require(Math.Abs(previous - exact) < 1e-2, $"phase equals the integrated speed ({previous} vs {exact:F3})");
+        Require(previous == phase.Advance(steps * dt + 5f, 0f), "speed 0 freezes the waves");
+
+        // Rewinding the clock (restart) and Reset.
+        phase.Reset();
+        Require(phase.Advance(3f, 1.5f) == 4.5f, "after Reset the phase is time * speed again");
+
+        // 0 B per observation.
+        for (var pass = 0; pass < 2; pass++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var step = 0; step < 10000; step++) _ = phase.Advance(step * dt, 1f + (step % 600) / 600f);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            if (pass == 1) Require(allocated == 0, $"wave phase allocated {allocated} B");
+        }
+        return (steps, worst);
+
+        static float Storm(float time) =>
+            time < 220f ? 1f
+            : time < 245f ? 1f + (time - 220f) / 25f
+            : time < 260f ? 2f
+            : time < 270f ? 2f - 1.5f * (time - 260f) / 10f
+            : time < 280f ? 0.5f
+            : 0f;
     }
 
     private static void FogDefaults()
@@ -197,8 +271,10 @@ internal static class AtmosphereContracts
         water.DeepColor = new Vector3(0.01f, 0.05f, 0.08f);
         Require(!water.IsDefault && water.SurfaceVector.Z == 1f && water.SurfaceVector.X == roughPower &&
                 Math.Abs(water.SurfaceVector.W - (0.9f - 0.82f)) < 1e-6f, "storm water surface vector");
+        // F25: the speed is integrated into the phase on the CPU, never sent as a
+        // multiplier of the clock (WaveDelta.z stays 0 for every shader copy).
         Require(Math.Abs(water.WaveVector.X - 0.8f) < 1e-6f && Math.Abs(water.WaveVector.Y - 0.4f) < 1e-6f &&
-                water.WaveVector.Z == 1f && water.WaveVector.W == 1.2f, "storm water wave vector");
+                water.WaveVector.Z == 0f && water.WaveVector.W == 1.2f, "storm water wave vector");
         var copy = new WaterAppearance();
         copy.CopyFrom(water);
         Require(copy.SurfaceVector == water.SurfaceVector && copy.WaveVector == water.WaveVector && copy.DeepColor == water.DeepColor,

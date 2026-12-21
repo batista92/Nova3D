@@ -50,8 +50,11 @@ foreach ($scene in $scenes) {
     # (HEIGHT FOG PROBE), identity grading is pixel-equal (GRADING IDENTITY),
     # an identity LUT stays within 2/255 (GRADING LUT), saturation 0 is grey,
     # IBL intensity/tint scale the ambient term (IBL SCALE PROBE), water
-    # parameters change the water, unbound parameters load as defaults
-    # (ATMOSPHERE CONTRACT) and animating all of it allocates nothing.
+    # parameters change the water, the wave phase integrates a ramping speed
+    # (WATER PHASE PROBE), ToneMapping.None with an identity grade equals its
+    # display-space input within 1/255 (TONE MAPPING PROBE), unbound parameters
+    # load as defaults (ATMOSPHERE CONTRACT) and animating all of it allocates
+    # nothing.
     & dotnet run --project $benchmark -c Release --no-build -- `
         --capture $captureDirectory --scene $scene.Argument
     if ($LASTEXITCODE -ne 0) {

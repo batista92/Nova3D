@@ -90,8 +90,8 @@ nothing per frame.
 ## Forward-lit and water materials
 
 `ForwardLitMaterial` is the lightweight path used by benchmark geometry and
-vegetation; it binds scene fog. `WaterMaterial` binds camera, sun, time, scene
-fog and its `Appearance` for `WaterRenderer`. Do not add gameplay state to
+vegetation; it binds scene fog. `WaterMaterial` binds camera, sun, the wave
+phase, scene fog and its `Appearance` for `WaterRenderer`. Do not add gameplay state to
 either material.
 
 `WaterMaterial.Appearance` (`WaterAppearance`) sets the water look; the defaults
@@ -104,13 +104,29 @@ are the 0.4 constants and render the same pixels:
 | `SkyColor` | (0.42, 0.52, 0.64) | [0, 4] | Fresnel reflection at grazing angles |
 | `WaveAmplitude` | 1 | [0, 8] | normal-slope multiplier |
 | `WaveFrequency` | 1 | [0.05, 8] | spatial frequency (shorter waves above 1) |
-| `WaveSpeed` | 1 | [0, 16] | animation speed; use it instead of speeding up the time passed to `Draw` |
+| `WaveSpeed` | 1 | [0, 16] | animation speed; may change every frame (see below); use it instead of speeding up the time passed to `Draw` |
 | `Chop` | 0 | [0, 4] | extra short, steep octave for rough sea |
 | `Roughness` | 0.2 | [0.02, 1] | sun highlight: exponent 96 * (0.2 / r)^2, energy-normalised peak |
 | `Opacity` | 0.82 | [0, 1] | surface alpha; fog raises it towards 1 |
 
 Values are validated, allocation-free to change and sent as offsets from the
 defaults, so an unbound parameter also means the default.
+
+Pass the plain game clock to `WaterRenderer.Draw(context, time)`. The material
+integrates the speed over it on the CPU: each apply advances
+`WaterMaterial.WavePhase` by `(time - previous time) * WaveSpeed` and binds the
+phase as the shader's `Time`. A speed ramp or drop therefore changes only how
+fast the waves move, never where they are. At a constant speed 1 the phase is
+the clock bit for bit (the 0.4 water); until the first speed change it is
+`time * WaveSpeed`. Call `ResetWavePhase()` when the clock restarts (a new
+level); rewinding the clock without it moves the waves back by
+`rewind * WaveSpeed`. A game that drives `Water.fx` without `WaterMaterial`
+binds its own integrated phase as `Time` and leaves `WaveDelta.z` at 0.
+
+0.5.0-rc.1 multiplied the clock by the current speed in the shader, so a ramp
+from 1 to 2 over 25 s starting at 220 s ran about 10x fast and a speed drop ran
+backwards. Remove a game-side workaround that passed `phase / WaveSpeed` as the
+time: with 0.5.0 it would integrate the speed twice.
 
 ## Color space
 

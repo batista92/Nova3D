@@ -3,7 +3,11 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace Nova3D.Rendering.PostProcessing;
 
-/// <summary>HDR scene target followed by bloom, FXAA, optional colour grading and final composition.</summary>
+/// <summary>
+/// HDR scene target followed by bloom, FXAA, tone mapping (<see cref="ToneMapping.Aces"/>
+/// by default, or <see cref="ToneMapping.None"/> for a display-space scene), optional
+/// colour grading and final composition.
+/// </summary>
 public sealed class HdrPostProcessPipeline : IDisposable
 {
     private readonly GraphicsDevice _device;
@@ -30,8 +34,53 @@ public sealed class HdrPostProcessPipeline : IDisposable
     /// <summary>Technique used for a non-identity grade with a LUT.</summary>
     public const string GradedLutTechnique = "CompositeGradedLut";
 
+    /// <summary>Technique used with <see cref="ToneMapping.None"/> while <see cref="Grading"/> is identity.</summary>
+    public const string DisplayTechnique = "CompositeDisplay";
+
+    /// <summary>Technique used with <see cref="ToneMapping.None"/> for a non-identity grade without a LUT.</summary>
+    public const string DisplayGradedTechnique = "CompositeDisplayGraded";
+
+    /// <summary>Technique used with <see cref="ToneMapping.None"/> for a non-identity grade with a LUT.</summary>
+    public const string DisplayGradedLutTechnique = "CompositeDisplayGradedLut";
+
+    private ToneMapping _toneMapping = ToneMapping.Aces;
+
+    /// <summary>
+    /// Scene-linear multiplier before the ACES curve (<see cref="ToneMapping.Aces"/>
+    /// only). <see cref="ToneMapping.None"/> ignores it; use
+    /// <see cref="ColorGrading.ExposureStops"/> for a linear exposure change there.
+    /// </summary>
     public float Exposure { get; set; } = 0.95f;
+
+    /// <summary>
+    /// Bloom added before tone mapping. At 0 the extract and blur passes are
+    /// skipped (three fewer draws); the output is the same.
+    /// </summary>
     public float BloomStrength { get; set; } = 0.12f;
+
+    /// <summary>
+    /// Tone curve of the composite. <see cref="ToneMapping.Aces"/> (default) is
+    /// the 0.4 output. Use <see cref="ToneMapping.None"/> when the scene shaders
+    /// already write final display colour, so that grading, bloom and FXAA run
+    /// without a second tone mapping. <c>None</c> needs the <c>PostProcess.fx</c>
+    /// shipped with this package (older game copies lack its techniques).
+    /// </summary>
+    public ToneMapping ToneMapping
+    {
+        get => _toneMapping;
+        set
+        {
+            if (value is not (ToneMapping.Aces or ToneMapping.None))
+                throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown tone mapping.");
+            _toneMapping = value;
+        }
+    }
+
+    /// <summary>
+    /// FXAA in the composite (default true). When false the composite reads the
+    /// scene texel unfiltered; works with every <c>PostProcess.fx</c> copy.
+    /// </summary>
+    public bool Fxaa { get; set; } = true;
 
     /// <summary>
     /// Colour grade applied in the final composition; identity by default.
@@ -64,39 +113,49 @@ public sealed class HdrPostProcessPipeline : IDisposable
         if (!_sceneActive) throw new InvalidOperationException("BeginScene must be called before EndScene.");
         var halfRect = new Rectangle(0, 0, _bloomA!.Width, _bloomA.Height);
 
-        _device.SetRenderTarget(_bloomA);
-        _device.Clear(Color.Transparent);
-        DrawFullscreen(_hdrScene!, halfRect, "ExtractBloom", statistics);
+        if (BloomStrength != 0f)
+        {
+            _device.SetRenderTarget(_bloomA);
+            _device.Clear(Color.Transparent);
+            DrawFullscreen(_hdrScene!, halfRect, "ExtractBloom", statistics);
 
-        _device.SetRenderTarget(_bloomB);
-        _device.Clear(Color.Transparent);
-        _effect.Parameters["SourceTexelSize"].SetValue(new Vector2(1f / _bloomA.Width, 1f / _bloomA.Height));
-        DrawFullscreen(_bloomA, halfRect, "BlurH", statistics);
+            _device.SetRenderTarget(_bloomB);
+            _device.Clear(Color.Transparent);
+            _effect.Parameters["SourceTexelSize"].SetValue(new Vector2(1f / _bloomA.Width, 1f / _bloomA.Height));
+            DrawFullscreen(_bloomA, halfRect, "BlurH", statistics);
 
-        _device.SetRenderTarget(_bloomA);
-        _device.Clear(Color.Transparent);
-        DrawFullscreen(_bloomB!, halfRect, "BlurV", statistics);
+            _device.SetRenderTarget(_bloomA);
+            _device.Clear(Color.Transparent);
+            DrawFullscreen(_bloomB!, halfRect, "BlurV", statistics);
+        }
 
         _device.SetRenderTarget(null);
-        _effect.Parameters["SourceTexelSize"].SetValue(new Vector2(1f / _hdrScene!.Width, 1f / _hdrScene.Height));
+        // FXAA off: a zero texel size makes every neighbour tap the centre texel,
+        // so the FXAA contrast is 0 and the composite reads the texel unfiltered.
+        _effect.Parameters["SourceTexelSize"].SetValue(Fxaa
+            ? new Vector2(1f / _hdrScene!.Width, 1f / _hdrScene.Height)
+            : Vector2.Zero);
+        // At BloomStrength 0 the stale bloom texture (8-bit, always finite) is multiplied by 0.
         _effect.Parameters["BloomTexture"].SetValue(_bloomA);
-        _effect.Parameters["Exposure"].SetValue(Exposure * Grading.ExposureScale);
+        var display = _toneMapping == ToneMapping.None;
+        _effect.Parameters["Exposure"].SetValue(display ? Grading.ExposureScale : Exposure * Grading.ExposureScale);
         _effect.Parameters["BloomStrength"].SetValue(BloomStrength);
-        var technique = CompositeTechnique;
-        if (ForceGradedComposite || !Grading.IsIdentity)
+        var graded = ForceGradedComposite || !Grading.IsIdentity;
+        var technique = graded
+            ? Grading.Lut is null ? display ? DisplayGradedTechnique : GradedTechnique
+                : display ? DisplayGradedLutTechnique : GradedLutTechnique
+            : display ? DisplayTechnique : CompositeTechnique;
+        if (technique != CompositeTechnique && _effect.Techniques[technique] is null)
         {
-            technique = Grading.Lut is null ? GradedTechnique : GradedLutTechnique;
-            if (_effect.Techniques[technique] is null)
-            {
-                _sceneActive = false;
-                throw new InvalidOperationException(
-                    $"The post-process effect has no '{technique}' technique. Colour grading needs the PostProcess.fx " +
-                    "shipped with this Nova3D package; refresh the game's Shaders/ copy (see Docs/shaders.md).");
-            }
-            Grading.Apply(_effect);
+            _sceneActive = false;
+            throw new InvalidOperationException(
+                $"The post-process effect has no '{technique}' technique. " +
+                (display ? "ToneMapping.None" : "Colour grading") + " needs the PostProcess.fx " +
+                "shipped with this Nova3D package; refresh the game's Shaders/ copy (see Docs/shaders.md).");
         }
+        if (graded) Grading.Apply(_effect);
         LastCompositeTechnique = technique;
-        DrawFullscreen(_hdrScene, new Rectangle(0, 0, _hdrScene.Width, _hdrScene.Height),
+        DrawFullscreen(_hdrScene!, new Rectangle(0, 0, _hdrScene!.Width, _hdrScene.Height),
             technique, statistics);
         _sceneActive = false;
     }

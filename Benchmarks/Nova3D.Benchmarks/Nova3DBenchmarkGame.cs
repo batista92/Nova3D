@@ -7,6 +7,7 @@ using Nova3D.Resources;
 using Nova3D.Production.Configuration;
 using Nova3D.Production.Logging;
 using Nova3D.Production.VisualTesting;
+using Nova3D.Rendering.PostProcessing;
 using Nova3D.UI.Gum;
 using Nova3D.Benchmarks.Validation.Pbr;
 using Nova3D.Benchmarks.Validation.VisualCoverage;
@@ -518,7 +519,9 @@ public sealed class Nova3DBenchmarkGame : Game
     /// from without fog); height falloff thins fog with altitude; an identity grade
     /// through the graded technique renders the same pixels as no grade, an identity
     /// LUT stays within 2/255 and zero saturation is grey; IBL intensity and tint
-    /// scale the ambient light; storm water parameters change the water; the IBL
+    /// scale the ambient light; storm water parameters change the water; the water
+    /// wave phase follows the integral of a ramping WaveSpeed (F25); ToneMapping.None
+    /// with an identity grade reproduces its display-space input (F27); the IBL
     /// contract holds; and animating all of it allocates nothing.
     /// </summary>
     private void AssertAtmosphereScene(VisualCaptureResult captureResult)
@@ -652,6 +655,74 @@ public sealed class Nova3DBenchmarkGame : Game
         Report(waterPassed, $"WATER PARAMETER PROBE {(waterPassed ? "PASS" : "FAIL")} | storm vs default water mean delta {waterDelta:F1} (min 8)");
         passed &= waterPassed;
 
+        // 5b. F25: the wave phase follows the integral of WaveSpeed (no race, never backwards).
+        WavePhaseProbeResult phase = scene.ProbeWavePhase();
+        Report(phase.Passed, $"WATER PHASE PROBE {(phase.Passed ? "PASS" : "FAIL")} | speed 1 -> 2 over 25 s at 220 s, " +
+            $"2 -> 0.5 over 10 s at 260 s | phase rate {phase.MinRate:F2} to {phase.MaxRate:F2} per s, worst excess over the " +
+            $"speed band {phase.WorstExcess:F3} at {phase.WorstTime:F2} s (max 0.02) | final phase {phase.FinalPhase:F1} | " +
+            $"{phase.Allocated} B over {290 * 60} applies");
+        passed &= phase.Passed;
+
+        // 5c. F27: a display-space scene through the composite, compared with its
+        // input: the same frame drawn into the same kind of HDR target (so blending
+        // accumulates at the same precision) and copied unfiltered to 8 bits.
+        using (RenderTarget2D direct = new(GraphicsDevice, width, height, false, SurfaceFormat.HdrBlendable, DepthFormat.Depth24))
+        using (RenderTarget2D quantized = new(GraphicsDevice, width, height, false, SurfaceFormat.Color, DepthFormat.None))
+        using (SpriteBatch copy = new(GraphicsDevice))
+        {
+            scene.ApplyNeutral();
+            scene.RenderWithoutPost(direct);
+            GraphicsDevice.SetRenderTarget(quantized);
+            copy.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None,
+                RasterizerState.CullNone);
+            copy.Draw(direct, Vector2.Zero, Color.White);
+            copy.End();
+            GraphicsDevice.SetRenderTarget(null);
+            Color[] input = new Color[width * height];
+            quantized.GetData(input);
+            HdrPostProcessPipeline post = scene.Post;
+            float exposure = post.Exposure, bloom = post.BloomStrength;
+            // The defect: ACES (the default, kept bit-identical) re-maps the display-space input.
+            Color[] aces = Render(() => { });
+            var acesDelta = AtmosphereProbes.Compare(input, aces, 1);
+            Color[] acesFlat = Render(() => { post.Exposure = 1f; post.BloomStrength = 0f; post.Fxaa = false; });
+            var acesFlatDelta = AtmosphereProbes.Compare(input, acesFlat, 1);
+            // The fix: ToneMapping.None with an identity grade, no bloom and no FXAA is the input.
+            void Display()
+            {
+                post.ToneMapping = ToneMapping.None;
+                post.BloomStrength = 0f;
+                post.Fxaa = false;
+            }
+            Color[] none = Render(Display);
+            string noneTechnique = post.LastCompositeTechnique;
+            var noneDelta = AtmosphereProbes.Compare(input, none, 1);
+            Color[] noneForced = Render(() => { Display(); post.ForceGradedComposite = true; });
+            string forcedDisplayTechnique = post.LastCompositeTechnique;
+            var noneForcedDelta = AtmosphereProbes.Compare(none, noneForced, 0);
+            Color[] noneLut = Render(() => { Display(); post.Grading.Lut = scene.IdentityLut; });
+            string lutDisplayTechnique = post.LastCompositeTechnique;
+            var noneLutDelta = AtmosphereProbes.Compare(none, noneLut, 2);
+            Color[] noneStorm = Render(() => { Display(); post.Grading.Saturation = 0f; });
+            int noneGrey = AtmosphereProbes.MaxChroma(noneStorm);
+            post.ToneMapping = ToneMapping.Aces;
+            post.Fxaa = true;
+            post.Exposure = exposure;
+            post.BloomStrength = bloom;
+            bool tonePassed = acesDelta.Changed > 0 && noneDelta.Changed == 0 &&
+                              noneTechnique == HdrPostProcessPipeline.DisplayTechnique &&
+                              noneForcedDelta.Changed == 0 && forcedDisplayTechnique == HdrPostProcessPipeline.DisplayGradedTechnique &&
+                              noneLutDelta.Changed == 0 && lutDisplayTechnique == HdrPostProcessPipeline.DisplayGradedLutTechnique &&
+                              noneGrey <= 1;
+            Report(tonePassed, $"TONE MAPPING PROBE {(tonePassed ? "PASS" : "FAIL")} | composite vs its display-space input: " +
+                $"default ACES {acesDelta.Changed} pixels beyond 1/255 (max {acesDelta.Maximum}, mean {acesDelta.Mean:F2}), " +
+                $"ACES at exposure 1 without bloom/FXAA {acesFlatDelta.Changed} (max {acesFlatDelta.Maximum}); " +
+                $"None + identity {noneDelta.Changed} beyond 1/255 (max {noneDelta.Maximum}, mean {noneDelta.Mean:F3}, {noneTechnique}) | " +
+                $"{forcedDisplayTechnique} identity vs {noneTechnique}: {noneForcedDelta.Changed} differ | " +
+                $"{lutDisplayTechnique} identity LUT: {noneLutDelta.Changed} beyond 2/255 | None saturation 0 max chroma {noneGrey}");
+            passed &= tonePassed;
+        }
+
         // 6. IBL contract: ownership, validation, defaults and shader initialisers.
         var contract = new List<string>();
         void Check(bool condition, string name) { if (!condition) contract.Add(name); }
@@ -680,6 +751,8 @@ public sealed class Nova3DBenchmarkGame : Game
         Throws(() => Nova3D.Rendering.Lighting.ImageBasedLighting.CreateGradient(GraphicsDevice, Vector3.One, Vector3.One,
             Vector3.One, 12), "non power of two size");
         Throws(() => scene.Post.Grading.Lut = scene.Ibl.BrdfLut, "non-strip LUT");
+        Check(scene.Post.ToneMapping == ToneMapping.Aces && scene.Post.Fxaa, "ACES and FXAA are the composite defaults");
+        Throws(() => scene.Post.ToneMapping = (ToneMapping)7, "unknown tone mapping");
         Check(scene.UnboundParameterMissing is null, $"parameter {scene.UnboundParameterMissing} missing");
         Check(scene.UnboundParameterMaxAbs == 0f, $"unbound parameter value {scene.UnboundParameterMaxAbs} (expected 0 = default)");
         bool contractPassed = contract.Count == 0;
