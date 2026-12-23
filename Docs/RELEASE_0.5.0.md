@@ -1,16 +1,15 @@
 # Nova3D 0.5.0 release checklist
 
-Status: in preparation. The local integration packages `0.5.0-rc.1` came from
-commit `74397c1`; the anchor game, Tracer Coast, adopted them in milestone M5i
-and logged three rc defects (F25-F27). Milestone M5j fixes them in the
-`0.5.0-rc.2` integration packages (packed by `eng/validate.ps1` into
-`artifacts/packages`), which the game adopts next. NuGet publication remains
+Status: version bumped to `0.5.0`; release evidence pending. The local
+integration packages `0.5.0-rc.1` came from commit `74397c1`. The anchor game,
+Tracer Coast, adopted them in milestone M5i and logged three rc defects
+(F25-F27). Milestone M5j fixed them in the `0.5.0-rc.2` packages. On
+2026-12-23 the owner closed the game at M5i, so it never adopted rc.2 (see
+[Anchor-game adoption](#anchor-game-adoption)). NuGet publication remains
 deferred by project decision.
 
-The release is ready only after:
-- the game adopts the rc packages and any defect found there is fixed;
-- the final 0.5.0 candidate passes `eng/prepare-release.ps1` on an idle
-  machine.
+The release is ready only after the 0.5.0 commit passes
+`eng/prepare-release.ps1` on an idle machine.
 
 ## Candidate contents
 
@@ -24,7 +23,7 @@ All the gaps come from Tracer Coast's `NOVA3D_NEEDS.md`.
 | F8, F17–F19 | scene fog, colour grading, IBL factory and scale, `WaterAppearance` | `4a5c586`, `f20dd30` |
 | F21–F24 | audio pause groups, `SoundVoice`, `CrossfadeMusicPlayer`, `WarmUp` | `a090c23` |
 | (CLI) | `nova3d --version` keeps a prerelease suffix | `74397c1` |
-| F25, F26, F27 (M5j) | water wave phase integrated on the CPU (rc.1 defect), `ParticleScale` per-burst scale/tint, `HdrPostProcessPipeline.ToneMapping` (`None`) and `Fxaa`; packages `0.5.0-rc.2` | M5j commit |
+| F25, F26, F27 (M5j) | water wave phase integrated on the CPU (rc.1 defect), `ParticleScale` per-burst scale/tint, `HdrPostProcessPipeline.ToneMapping` (`None`) and `Fxaa`; packages `0.5.0-rc.2` | `4cdb93c`, `b5ee41a` |
 
 The upgrade notes are in [compatibility-0.5.md](compatibility-0.5.md).
 
@@ -55,12 +54,16 @@ The upgrade notes are in [compatibility-0.5.md](compatibility-0.5.md).
   `atmosphere-grading` capture adds the water phase and tone-mapping probes
   (both fail on rc.1), and `RenderingContractTests` the wave-phase and particle
   scale contracts. Existing baselines are unchanged.
-- [ ] Tracer Coast adopts `0.5.0-rc.2`, drops its F25 and F27 workarounds and
-  re-runs its captures and allocation checks.
+- [ ] Not done; waived by the owner. Tracer Coast was to adopt `0.5.0-rc.2`,
+  drop its F25 and F27 workarounds and re-run its captures. The owner closed
+  the game on 2026-12-23 at M5i (rc.1). The F25-F27 fixes are covered only by
+  the Nova3D regressions above, not by a game. Open toolkit gaps the game left:
+  water has no vertex displacement and no scene-depth access, and primitive
+  instancing (F28) is missing.
 
 ## Package identity and provenance
 
-- [ ] Bump all five packages, the template references and
+- [x] Bump all five packages, the template references and
   `eng/prepare-release.ps1` to `0.5.0`, then commit.
 - [ ] Run `eng/prepare-release.ps1` on that commit and keep
   `SHA256SUMS.txt`, `RELEASE_PROVENANCE.json` and the log.

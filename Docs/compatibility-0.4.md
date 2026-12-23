@@ -75,9 +75,9 @@ fix it. Apply the same change by hand:
 4. Rebuild content, check that PBR/terrain surfaces now receive shadows, then
    check for acne or peter-panning before you tune any game-specific bias.
 
-## Fog, grading, IBL scale and water parameters (unreleased)
+## Fog, grading, IBL scale and water parameters (0.5.0)
 
-Not in a published package yet. The new C# API is additive and old game
+Released in 0.5.0; see [compatibility-0.5.md](compatibility-0.5.md). The new C# API is additive and old game
 `Shaders/` copies keep rendering as before, but fog, IBL `Intensity`/`Tint` and
 `WaterMaterial.Appearance` have no effect until the game refreshes `PBR.fx`,
 `Terrain.fx`, `LargeTerrain.fx`, `Vegetation.fx`, `Water.fx`, `Particles.fx`
@@ -85,9 +85,9 @@ and `PostProcess.fx`; a non-identity `HdrPostProcessPipeline.Grading` throws
 with an old `PostProcess.fx`. Follow the
 [migration note in shaders.md](shaders.md#migration-note-for-game-owned-shader-copies).
 
-## Audio pause groups, voice handles, crossfade and warm-up (unreleased)
+## Audio pause groups, voice handles, crossfade and warm-up (0.5.0)
 
-Not in a published package yet. The API is additive and existing calls keep
+Released in 0.5.0. The API is additive and existing calls keep
 their 0.4 behaviour:
 
 - `SoundEffectPool.Play`/`Play3D` still return the `SoundEffectInstance` (or

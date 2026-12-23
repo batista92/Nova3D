@@ -4,6 +4,8 @@ All notable changes to Nova3D are recorded in this file.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
 ### Added
 
 - `InstancedGltfModelBatch` (`Nova3D.Rendering.Models`): many static placements
@@ -146,7 +148,7 @@ All notable changes to Nova3D are recorded in this file.
 - `SoundEffectPool.Play3D` applies the listener/emitter again right after the
   voice starts, because DesktopGL reserves the native source in `Play` and
   ignores an `Apply3D` made before it. Other existing audio calls behave as in
-  0.4 ([compatibility-0.4.md](Docs/compatibility-0.4.md#audio-pause-groups-voice-handles-crossfade-and-warm-up-unreleased)).
+  0.4 ([compatibility-0.4.md](Docs/compatibility-0.4.md#audio-pause-groups-voice-handles-crossfade-and-warm-up-050)).
 
 ### Fixed
 

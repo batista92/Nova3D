@@ -87,7 +87,7 @@ Games that adopted the `0.5.0-rc.1` integration packages:
 
 ## Audio
 
-The 0.4 page records the [details of the audio behaviour](compatibility-0.4.md#audio-pause-groups-voice-handles-crossfade-and-warm-up-unreleased):
+The 0.4 page records the [details of the audio behaviour](compatibility-0.4.md#audio-pause-groups-voice-handles-crossfade-and-warm-up-050):
 - `SetActive(false)` still pauses everything;
 - `MusicChannel` does not follow bus pause;
 - a play on a paused bus is held, not rejected.

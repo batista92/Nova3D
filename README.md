@@ -1,10 +1,12 @@
-# Nova3D v0.4.1
+# Nova3D v0.5.0
 
-A distribuição v0.4.1 usa pacotes locais/anexos da GitHub Release; a publicação
-no nuget.org foi adiada. A 0.4.1 corrige as sombras em cascata no DesktopGL;
-jogos já gerados precisam aplicar a correção nos próprios shaders.
-Veja a [compatibilidade e migração](Docs/compatibility-0.4.md) e o
-[checklist de release](Docs/RELEASE_0.4.1.md).
+A distribuição v0.5.0 usa pacotes locais/anexos da GitHub Release; a publicação
+no nuget.org foi adiada. A 0.5.0 preenche as lacunas encontradas pelo jogo-âncora
+Tracer Coast: instancing de modelos glTF estáticos, partículas e passe
+transparente, névoa, color grading e tone mapping, IBL, parâmetros de água e
+áudio. Jogos já gerados precisam atualizar as próprias cópias de shaders.
+Veja a [compatibilidade e migração](Docs/compatibility-0.5.md) e o
+[checklist de release](Docs/RELEASE_0.5.0.md).
 
 Toolkit 3D reutilizável para MonoGame, validado pelo CityBenchmark.
 
