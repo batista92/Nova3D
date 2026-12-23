@@ -66,6 +66,11 @@ if ([string]$coreProject.Project.PropertyGroup.Version -ne $version) {
 if ($LASTEXITCODE -ne 0) { throw 'Repository validation failed.' }
 & (Join-Path $repository 'eng\run-visual-regression.ps1')
 if ($LASTEXITCODE -ne 0) { throw 'Visual regression failed.' }
+$visualSummaryPath = Join-Path $repository 'artifacts\visual-captures\suite\suite-summary.json'
+if (-not (Test-Path -LiteralPath $visualSummaryPath)) { throw "Missing visual suite summary: $visualSummaryPath" }
+$visualSummary = Get-Content -LiteralPath $visualSummaryPath -Raw | ConvertFrom-Json
+if ($visualSummary.result -ne 'PASS') { throw 'Visual suite summary is not PASS.' }
+$visualSceneCount = @($visualSummary.scenes).Count
 # Relative gate: previous release vs this commit on the same machine, so the result does
 # not depend on which computer prepares the release (see Docs/performance.md).
 & (Join-Path $repository 'eng\run-performance-comparison.ps1') -Rounds $PerformanceRounds
@@ -83,7 +88,7 @@ $provenance = [ordered]@{
     sourceCommit = $sourceCommit
     preparedAtUtc = [DateTime]::UtcNow.ToString('O')
     sha256Manifest = [IO.Path]::GetFileName($manifestPath)
-    visualSuite = 'PASS (3 scenes)'
+    visualSuite = "PASS ($visualSceneCount scenes)"
     performanceSuite = "PASS (CityBenchmark relative to $baselineTag, $PerformanceRounds interleaved rounds; physics in repository validation)"
 }
 $provenancePath = Join-Path $packageDirectory 'RELEASE_PROVENANCE.json'

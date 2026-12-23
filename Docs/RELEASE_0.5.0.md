@@ -1,6 +1,8 @@
 # Nova3D 0.5.0 release checklist
 
-Status: version bumped to `0.5.0`; release evidence pending. The local
+Status: published on 2026-12-23 as a GitHub Release on commit `542aebe`;
+see [Tag and GitHub Release](#tag-and-github-release). One gate is still open:
+the clean-machine `--ui` game smoke. The local
 integration packages `0.5.0-rc.1` came from commit `74397c1`. The anchor game,
 Tracer Coast, adopted them in milestone M5i and logged three rc defects
 (F25-F27). Milestone M5j fixed them in the `0.5.0-rc.2` packages. On
@@ -31,17 +33,32 @@ The upgrade notes are in [compatibility-0.5.md](compatibility-0.5.md).
 
 - [x] Each milestone passed `eng/validate.ps1` (53 to 55 steps) and the
   visual suite, and none of them changed an existing baseline.
-- [ ] Relative performance gate against `v0.4.1`. The milestone runs do not
-  count as release evidence, because another game was using 26–57% of the
-  CPU during them:
-  - M5a passed only at 11 rounds, after failing twice at 7;
-  - M5b passed at 7;
-  - M5c failed at 7 on shadow CPU p95 (+11.7%, +0.074 ms).
+- [x] `prepare-release` on `542aebe` (2026-12-23): validation passed 55
+  steps. The visual suite passed 6 scenes, with both shadow probes passing
+  (ratios 0.765 and 0.791) and no baseline changed.
+- [x] Relative performance gate against `v0.4.1`: passed at 7 interleaved
+  rounds. GTX 1660 SUPER, DesktopGL 1280x720. Paired p95 against the
+  +10% tolerance:
 
-  `prepare-release` must pass at 7 rounds on an idle machine. Close games,
-  launchers and browsers, and set NVIDIA Threaded optimization to Off. If
-  shadow CPU fails again, investigate before release.
-- [ ] Windows and Linux CI pass on the release revision.
+  | Metric | Change |
+  |---|---|
+  | frame | +6.4% (+0.287 ms) |
+  | update | -3.3% |
+  | draw | +4.6% |
+  | shadow | -0.5% |
+  | world | +9.2% (+0.096 ms) |
+  | post | -5.1% |
+
+  **The machine was not idle**: the owner chose to run with a game launcher
+  and a browser open, at 24–54% CPU before the run. Part of the frame and
+  world increase may be load. The earlier M5c shadow failure did not repeat.
+  The milestone runs (M5a, M5b, M5c) were taken under load and do not count.
+- [x] Windows and Linux CI passed on the release revision `542aebe`.
+- Known provenance defect: `RELEASE_PROVENANCE.json` says
+  `visualSuite: "PASS (3 scenes)"`, because `eng/prepare-release.ps1`
+  hardcoded that label since 0.4. The suite ran 6 scenes; the attached
+  `prepare-release-0.5.0.log` shows all 6. The file was published unedited,
+  and the script was fixed after the release.
 - [ ] A generated `--ui` game is published and smoke-tested on a clean target
   machine. This has been open since 0.4.0.
 
@@ -65,14 +82,20 @@ The upgrade notes are in [compatibility-0.5.md](compatibility-0.5.md).
 
 - [x] Bump all five packages, the template references and
   `eng/prepare-release.ps1` to `0.5.0`, then commit.
-- [ ] Run `eng/prepare-release.ps1` on that commit and keep
-  `SHA256SUMS.txt`, `RELEASE_PROVENANCE.json` and the log.
+- [x] Run `eng/prepare-release.ps1` on that commit (`542aebe`, the
+  `release: prepare 0.5.0` commit) and keep `SHA256SUMS.txt`,
+  `RELEASE_PROVENANCE.json` and the log. A local backup is in
+  `artifacts/releases/0.5.0`, with hashes verified 5/5.
 
 ## Tag and GitHub Release
 
-- [ ] Create `v0.5.0` on the package-building commit only.
-- [ ] Create the GitHub Release with the five `.nupkg` files, the manifest
-  and the provenance, plus the shader-refresh migration notes.
-- [ ] Download the release assets and verify their hashes.
+- [x] Create `v0.5.0` on the package-building commit only. The tag resolves
+  to `542aebe9ac1b04f74178f2a3b485694418d1452b`.
+- [x] Create the GitHub Release with the five `.nupkg` files, the manifest,
+  the provenance and the `prepare-release` log, plus the shader-refresh
+  migration notes. Published 2026-12-23T16:42:28Z:
+  https://github.com/batista92/Nova3D/releases/tag/v0.5.0
+- [x] Download the release assets and verify their hashes: 5/5 packages match,
+  and the manifest and provenance are identical to the local backup.
 
 Never publish or move a tag to make incomplete evidence appear complete.

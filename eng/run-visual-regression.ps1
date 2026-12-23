@@ -32,6 +32,10 @@ $scenes = @(
     @{ Argument = 'Atmosphere'; Name = 'atmosphere-grading' }
 )
 
+# Written only after every scene passes; prepare-release reads it for provenance.
+$summaryPath = Join-Path $OutputRoot 'suite-summary.json'
+if (Test-Path -LiteralPath $summaryPath) { Remove-Item -LiteralPath $summaryPath }
+
 foreach ($scene in $scenes) {
     $captureDirectory = Join-Path $OutputRoot $scene.Name
     # The Pbr capture also runs the shadow-presence probe (SHADOW PROBE line):
@@ -70,4 +74,7 @@ foreach ($scene in $scenes) {
     }
 }
 
+$summary = [ordered]@{ result = 'PASS'; scenes = @($scenes | ForEach-Object { $_.Name }) }
+[IO.File]::WriteAllText($summaryPath, ($summary | ConvertTo-Json -Depth 3) + [Environment]::NewLine,
+    [Text.UTF8Encoding]::new($false))
 Write-Host "VISUAL SUITE PASS | scenes $($scenes.Count) | captures $OutputRoot | diffs $diffRoot"

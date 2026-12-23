@@ -44,7 +44,7 @@ mudança no renderer sem rodar CityBenchmark e regressão visual.
 v0.3.0                            PUBLICADA (pacotes locais + GitHub Release)
 v0.4.0 (correções de UI do Gum)   PUBLICADA (pacotes locais + GitHub Release)
 v0.4.1 (sombras no DesktopGL)     PUBLICADA (pacotes locais + GitHub Release)
-v0.5.0 (lacunas do Tracer Coast)  EM PREPARAÇÃO para release: instancing glTF, partículas,
+v0.5.0 (lacunas do Tracer Coast)  PUBLICADA (pacotes locais + GitHub Release): instancing glTF, partículas,
                                   passe transparente, névoa/grading, IBL, água, áudio
 G9.1d apresentação em jogos novos PENDENTE
 Publicação no nuget.org           ADIADA desde a v0.3

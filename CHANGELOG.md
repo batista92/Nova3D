@@ -4,6 +4,13 @@ All notable changes to Nova3D are recorded in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `eng/prepare-release.ps1` recorded `visualSuite: "PASS (3 scenes)"` in
+  `RELEASE_PROVENANCE.json` whatever the suite ran (0.5.0 ran 6 scenes).
+  `run-visual-regression.ps1` now writes `suite-summary.json` after every scene
+  passes, and the provenance takes the scene count from it.
+
 ## [0.5.0] - 2026-12-23
 
 ### Added
